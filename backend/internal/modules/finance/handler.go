@@ -48,6 +48,11 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFun
 	g.PATCH("/subscriptions/:id", h.UpdateSubscription)
 	g.DELETE("/subscriptions/:id", h.DeleteSubscription)
 
+	g.POST("/import/preview", h.PreviewImport)
+	g.POST("/import", h.Import)
+	g.GET("/imports", h.ListImports)
+	g.DELETE("/imports/:id", h.UndoImport)
+
 	g.GET("/savings-goals", h.ListSavingsGoals)
 	g.POST("/savings-goals", h.CreateSavingsGoal)
 	g.PATCH("/savings-goals/:id", h.UpdateSavingsGoal)
@@ -226,6 +231,45 @@ func (h *Handler) UpdateSubscription(c *gin.Context) {
 func (h *Handler) DeleteSubscription(c *gin.Context) {
 	if id, ok := pathID(c); ok {
 		h.noContent(c, h.svc.DeleteSubscription(c.Request.Context(), authctx.UserID(c), id))
+	}
+}
+
+// importBodyLimit allows a 2 MB CSV plus JSON escaping overhead.
+const importBodyLimit = 6 << 20
+
+func (h *Handler) PreviewImport(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, importBodyLimit)
+	var in PreviewRequest
+	if !request.BindJSON(c, &in) {
+		return
+	}
+	p, err := h.svc.PreviewCSV(in)
+	h.reply(c, p, err)
+}
+
+// Import parses the CSV with the given mapping; "dry_run": true only reports what would happen.
+func (h *Handler) Import(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, importBodyLimit)
+	var in ImportRequest
+	if !request.BindJSON(c, &in) {
+		return
+	}
+	res, err := h.svc.ImportCSV(c.Request.Context(), authctx.UserID(c), in)
+	if err == nil && res.Batch != nil {
+		h.created(c, res, nil)
+		return
+	}
+	h.reply(c, res, err)
+}
+
+func (h *Handler) ListImports(c *gin.Context) {
+	list, err := h.svc.ImportBatches(c.Request.Context(), authctx.UserID(c))
+	h.reply(c, list, err)
+}
+
+func (h *Handler) UndoImport(c *gin.Context) {
+	if id, ok := pathID(c); ok {
+		h.noContent(c, h.svc.UndoImport(c.Request.Context(), authctx.UserID(c), id))
 	}
 }
 

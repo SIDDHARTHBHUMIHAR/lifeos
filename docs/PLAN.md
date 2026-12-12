@@ -74,6 +74,6 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 
 - [x] **4a. Finance core**: currency in profile, income/expense categories (defaults seeded on first use), transactions (filters, search, tags), monthly budgets per category + overall with 80%/100% alerts, savings goals with contributions, monthly summary (totals, savings rate, by category, top payees, daily series, 12 months). UI: Finance page with validated two-series chart, budgets, savings goals; Profile settings (name, timezone, currency); dashboard expenses widget
 - [x] **4b. Subscriptions & recurring expenses**: weekly/monthly/quarterly/yearly plans anchored to their start date (no month-end drift), hourly worker job logs each payment as an expense (unique per plan+date, catches up missed periods), renewal reminders N days before, pause/cancel/resume (resume reschedules, never back-charges), monthly/yearly totals; Subscriptions page
-- [ ] **4c. CSV import**
+- [x] **4c. CSV import**: any bank's CSV (delimiter + BOM handling, header-based column guess, 11 date formats, signed or debit/credit amounts, exact decimal parsing incl. Indian grouping / Dr-Cr / parentheses), dry-run review with per-line errors, fingerprint dedupe (re-import adds nothing; identical same-day rows kept), categories learned from history, import batches with undo; 2 MB / 5,000 rows limits
 - [ ] **4d. Knowledge hub** (notes, bookmarks, learning resources, search)
 - [ ] **4e. Documents** (PDF uploads, local storage)

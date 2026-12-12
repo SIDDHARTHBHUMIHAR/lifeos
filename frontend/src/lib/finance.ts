@@ -32,6 +32,26 @@ export type Subscription = {
 };
 export type SubscriptionList = { subscriptions: Subscription[]; monthly_total_minor: number; yearly_total_minor: number };
 
+export type ImportMapping = {
+  date_column: number;
+  description_column: number;
+  amount_column: number | null;
+  debit_column: number | null;
+  credit_column: number | null;
+  date_format: string;
+  negative_is_expense: boolean;
+  has_header: boolean;
+};
+export type ImportPreview = { delimiter: string; rows: string[][]; total_rows: number; suggested_mapping: ImportMapping; date_formats: string[] };
+export type ImportResult = {
+  batch?: { id: string; filename: string; rows_imported: number; rows_skipped: number; created_at: string };
+  valid: number;
+  duplicates: number;
+  errors: { line: number; message: string }[];
+  sample: { line: number; occurred_on: string; description: string; kind: Kind; amount_minor: number; category_id: string | null; duplicate: boolean }[];
+};
+export type ImportBatch = NonNullable<ImportResult["batch"]>;
+
 export type FinanceSummary = {
   month: string;
   currency: string;
@@ -88,6 +108,11 @@ export const financeApi = {
   updateSubscription: (id: string, body: Record<string, unknown>) =>
     api<Subscription>(`/finance/subscriptions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteSubscription: (id: string) => api<void>(`/finance/subscriptions/${id}`, { method: "DELETE" }),
+  previewImport: (csv: string) => api<ImportPreview>("/finance/import/preview", { method: "POST", body: JSON.stringify({ csv }) }),
+  runImport: (body: { filename: string; csv: string; mapping: ImportMapping; dry_run: boolean }) =>
+    api<ImportResult>("/finance/import", { method: "POST", body: JSON.stringify(body) }),
+  imports: () => api<ImportBatch[]>("/finance/imports"),
+  undoImport: (id: string) => api<void>(`/finance/imports/${id}`, { method: "DELETE" }),
   savingsGoals: () => api<SavingsGoal[]>("/finance/savings-goals"),
   createSavingsGoal: (body: Record<string, unknown>) => api<SavingsGoal>("/finance/savings-goals", { method: "POST", body: JSON.stringify(body) }),
   contribute: (id: string, amountMinor: number) =>
