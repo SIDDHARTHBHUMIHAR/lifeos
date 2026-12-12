@@ -23,7 +23,7 @@ postgres · redis · worker · backup (nightly) · [prometheus · grafana: optio
    Set `PUBLIC_URL` to `https://<this machine's MagicDNS name>`. The name is on the **Machines**
    page of the Tailscale admin console, e.g. `https://yourpc.tail1234.ts.net`. If Tailscale was
    already set up when you ran `make prod-init`, it's filled in for you.
-3. **Start**: `make prod-up` builds and starts everything (first build ~5 minutes).
+3. **Start**: `make prod-deploy` pulls the images CI built for the newest green commit and starts everything (or `make prod-up` to build locally, ~5 minutes).
 4. **Publish over HTTPS** (tailnet only, not the public internet):
    `sudo tailscale serve --bg 8088`. The setting persists across reboots. Check it with
    `tailscale serve status`.
@@ -64,7 +64,8 @@ One-time setup (already done on this PC):
 | Logs (all / one service) | `make prod-logs` · `docker compose --env-file deploy/prod/.env -f deploy/prod/compose.yml logs -f api` |
 | Update to the latest code | automatic (see Deployments); `make prod-deploy` to do it now |
 | Build locally instead of using CI images | `make prod-up` (builds the commit checked out in `~/lifeos-prod`) |
-| Stop / start | `make prod-down` · `make prod-up` (data is kept in Docker volumes) |
+| Stop / start | `make prod-down` · `make prod-restart` (data is kept in Docker volumes) |
+| Apply `.env` changes | `make prod-restart` (keeps the deployed release) |
 | Health | `curl -s localhost:8088/api/v1/health/ready` |
 
 RAM is tight on this machine (~7 GB). Stop the development stack while production runs:
@@ -95,7 +96,7 @@ transaction, copies back any uploaded files that are missing, and starts them ag
 sessions from the backup are restored too.
 
 To restore onto a **new machine**: clone the repo, copy `~/lifeos-prod/deploy/prod/.env` and
-`~/lifeos-prod/deploy/prod/backups/` back, run `make prod-up`, then `make prod-restore file=…`.
+`~/lifeos-prod/deploy/prod/backups/` back, run `make prod-deploy`, then `make prod-restore file=…`.
 
 ## Monitoring
 
@@ -110,11 +111,11 @@ To restore onto a **new machine**: clone the repo, copy `~/lifeos-prod/deploy/pr
 
 | Secret | How | Effect |
 | --- | --- | --- |
-| `ENCRYPTION_KEYS` | Prepend a new key: `ENCRYPTION_KEYS=k2:$(openssl rand -base64 32),k1:<old>`, then `make prod-up` | New secrets use k2 and old ones still decrypt with k1. Remove k1 only after every integration has been reconnected. |
-| `POSTGRES_PASSWORD` | `ALTER USER lifeos PASSWORD '…'` in psql, update `.env`, `make prod-up` | None. |
-| `REDIS_PASSWORD` | Update `.env`, `make prod-up` | Queued jobs survive. |
-| `AI_API_KEY` | New key at console.groq.com, update `.env`, `make prod-up` | None. |
-| `VAPID_*` | `make vapid-keys`, update `.env`, `make prod-up` | Existing push subscriptions stop working. Turn push off and on again on each device. |
+| `ENCRYPTION_KEYS` | Prepend a new key: `ENCRYPTION_KEYS=k2:$(openssl rand -base64 32),k1:<old>`, then `make prod-restart` | New secrets use k2 and old ones still decrypt with k1. Remove k1 only after every integration has been reconnected. |
+| `POSTGRES_PASSWORD` | `ALTER USER lifeos PASSWORD '…'` in psql, update `.env`, `make prod-restart` | None. |
+| `REDIS_PASSWORD` | Update `.env`, `make prod-restart` | Queued jobs survive. |
+| `AI_API_KEY` | New key at console.groq.com, update `.env`, `make prod-restart` | None. |
+| `VAPID_*` | `make vapid-keys`, update `.env`, `make prod-restart` | Existing push subscriptions stop working. Turn push off and on again on each device. |
 | `GRAFANA_ADMIN_PASSWORD` | Change it in Grafana (Profile → Change password), or reset the `grafanadata` volume | None. |
 
 ## Troubleshooting
@@ -126,4 +127,4 @@ To restore onto a **new machine**: clone the repo, copy `~/lifeos-prod/deploy/pr
 - **Disk almost full** (this machine's disk is small): `docker image prune -f && docker builder prune -f`.
   Logs are rotated at 3×10 MB per container.
 - **"AI is busy"**: Groq's free tier allows about 8k tokens per minute. Wait a minute.
-- **Changed the Caddyfile**: `make prod-up` restarts Caddy to apply it.
+- **Changed the Caddyfile**: commit it; the next deploy restarts Caddy (or `make prod-restart`).

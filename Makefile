@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down prod-deploy api worker web test test-integration lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down prod-deploy prod-restart api worker web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -45,6 +45,10 @@ prod-init: ## Production: generate $(PROD_HOME)/deploy/prod/.env with fresh secr
 
 prod-deploy: ## Production: deploy the newest green main commit now (cron does this every 5 min)
 	$(PROD_DIR)/autodeploy.sh
+
+prod-restart: ## Production: apply .env changes to the deployed release (no build, no new images)
+	$(PROD) up -d --no-build --remove-orphans
+	$(PROD) restart caddy
 
 prod-up: ## Production: build the checked-out commit locally and (re)start (fallback if GHCR is unreachable)
 	IMAGE_TAG=local $(PROD) up -d --build --remove-orphans
