@@ -39,7 +39,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, client ClientI
 	}
 	u := &users.User{
 		Email:        normalizeEmail(in.Email),
-		PasswordHash: hash,
+		PasswordHash: &hash,
 		DisplayName:  strings.TrimSpace(in.DisplayName),
 	}
 	if err := s.users.Create(ctx, u); err != nil {
@@ -61,8 +61,12 @@ func (s *Service) Login(ctx context.Context, in LoginInput, client ClientInfo) (
 	if err != nil {
 		return nil, "", err
 	}
+	if u.PasswordHash == nil { // OAuth-only account: no password to match
+		burnPasswordCheck(in.Password)
+		return nil, "", ErrInvalidCredentials
+	}
 
-	ok, err := VerifyPassword(in.Password, u.PasswordHash)
+	ok, err := VerifyPassword(in.Password, *u.PasswordHash)
 	if err != nil {
 		return nil, "", fmt.Errorf("verify password: %w", err)
 	}

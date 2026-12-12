@@ -17,6 +17,13 @@ type Config struct {
 	Database DatabaseConfig
 	Redis    RedisConfig
 	Auth     AuthConfig
+
+	// EncryptionKeys seals integration credentials: "id:base64(32 bytes)[,older keys...]".
+	EncryptionKeys string
+	// SyncInterval is how often each integration is synced in the background.
+	SyncInterval time.Duration
+	// WorkerConcurrency is the number of jobs a worker process runs in parallel.
+	WorkerConcurrency int
 }
 
 type HTTPConfig struct {
@@ -73,6 +80,13 @@ func Load() (*Config, error) {
 		CookieSecure: getEnvBool("SESSION_COOKIE_SECURE", cfg.Env != "development"),
 	}
 
+	cfg.EncryptionKeys = os.Getenv("ENCRYPTION_KEYS")
+	cfg.SyncInterval = getEnvDuration("SYNC_INTERVAL", time.Hour)
+	cfg.WorkerConcurrency = getEnvInt("WORKER_CONCURRENCY", 10)
+
+	if cfg.EncryptionKeys == "" {
+		return nil, fmt.Errorf("ENCRYPTION_KEYS is required (generate one with: echo \"k1:$(openssl rand -base64 32)\")")
+	}
 	if cfg.Database.URL == "" {
 		return nil, fmt.Errorf("DATABASE_URL is required")
 	}

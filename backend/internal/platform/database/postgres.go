@@ -4,6 +4,8 @@ package database
 import (
 	"context"
 	"fmt"
+	"log"
+	"os"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -15,7 +17,15 @@ import (
 
 func Connect(ctx context.Context, cfg config.DatabaseConfig) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.URL), &gorm.Config{
-		Logger:  gormlogger.Default.LogMode(gormlogger.Warn),
+		// Log slow queries and errors, but never bound values: they can hold emails, password
+		// hashes and tokens. Not-found is a normal outcome, not an error.
+		Logger: gormlogger.New(log.New(os.Stderr, "", log.LstdFlags), gormlogger.Config{
+			SlowThreshold:             500 * time.Millisecond,
+			LogLevel:                  gormlogger.Warn,
+			IgnoreRecordNotFoundError: true,
+			ParameterizedQueries:      true,
+			Colorful:                  false,
+		}),
 		NowFunc: func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {

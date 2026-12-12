@@ -14,6 +14,12 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 6 | 2026-12-12 | Local ports: API 8000, Postgres 5433, Redis 6379, web 3000 | 8080 (Jenkins) and 5432 (host Postgres) are already in use. |
 | 7 | 2026-12-12 | CSRF defence = SameSite=Lax cookie + server-side Origin allowlist on writes (no CSRF token) | Web and API are same-site; avoids token plumbing. Revisit if they ever become cross-site. |
 | 8 | 2026-12-12 | Register returns 409 for an existing email | Unavoidable without email verification. Login responses never reveal whether an account exists. |
+| 9 | 2026-12-12 | GitHub via a **GitHub App** (user-to-server tokens, read-only permissions, expiring + refresh tokens), not an OAuth App | Least privilege. An OAuth App needs the `repo` scope (full write) to read private repos. |
+| 10 | 2026-12-12 | LeetCode via its public GraphQL endpoint by username (no credentials), with manual entry as fallback | No official API. Public profile data only, so nothing sensitive is stored. Manual entry keeps the feature alive if the endpoint changes. |
+| 11 | 2026-12-12 | "Sign in with GitHub" never auto-links to an existing account by email | LifeOS does not verify emails, so auto-linking would allow pre-account takeover. Users link GitHub from settings while logged in. |
+| 12 | 2026-12-12 | Background jobs use asynq (Redis): retries with backoff, archive as dead-letter queue, cron scheduler | Covers SOP §10 without writing a queue. Works with Go 1.22. |
+| 13 | 2026-12-12 | `sync_history` records every sync attempt. No `sync_jobs` table: the scheduler derives due work from `integrations.last_sync_started_at` | One source of truth for "when did this last sync". |
+| 14 | 2026-12-12 | Integration tokens are sealed with AES-256-GCM in the app (key ring in `ENCRYPTION_KEYS`, integration ID as AAD) | DB dumps and backups never contain usable tokens. Rotation means prepending a key. |
 
 ## Conventions
 
@@ -39,3 +45,10 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] Dependabot for Go, npm, Actions and Docker base images
 - [ ] Push to GitHub and confirm the first CI run is green
 - [ ] Upgrade Go toolchain (then make govulncheck blocking)
+
+## Phase 2 – Developer Command Center
+
+- [x] **2a. Integration foundation**: encrypted credentials, `integrations` / `sync_history` / `oauth_accounts`, provider interface, worker binary (asynq) with retries, backoff, rate-limit-aware delays and dead-letter archive, 5-minute scheduler, per-integration dedup. API: list, get, history, sync now, disconnect
+- [ ] **2b. GitHub App**: connect flow, Sign in with GitHub, token refresh, sync repos / commits / PRs / issues / Actions runs, revoke on disconnect
+- [ ] **2c. LeetCode**: connect by username, GraphQL sync (solved counts, calendar, recent AC, contests), manual entry
+- [ ] **2d. Developer analytics**: `developer_daily_stats`, activity heatmap, dashboard widgets, integrations settings page

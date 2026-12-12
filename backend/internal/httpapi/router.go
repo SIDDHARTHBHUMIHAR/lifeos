@@ -13,7 +13,9 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
+	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
+	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
 )
 
@@ -22,6 +24,10 @@ type Deps struct {
 	Log    *slog.Logger
 	DB     *gorm.DB
 	Redis  *redis.Client
+
+	Keyring   *encryption.Keyring
+	Queue     integrations.Enqueuer
+	Providers []integrations.Provider
 }
 
 func NewRouter(d Deps) *gin.Engine {
@@ -56,6 +62,10 @@ func NewRouter(d Deps) *gin.Engine {
 	health.NewHandler(d.DB, d.Redis).RegisterRoutes(v1)
 	authHandler.RegisterRoutes(v1)
 	users.NewHandler(users.NewService(usersRepo)).RegisterRoutes(v1, requireAuth)
+
+	integrationsSvc := integrations.NewService(integrations.NewRepository(d.DB), integrations.NewRegistry(d.Providers...),
+		d.Keyring, d.Queue, d.Redis, d.Log, d.Config.SyncInterval)
+	integrations.NewHandler(integrationsSvc, limiter).RegisterRoutes(v1, requireAuth)
 
 	return r
 }

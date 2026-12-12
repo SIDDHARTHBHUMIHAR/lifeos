@@ -14,27 +14,50 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/hibiken/asynq"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 
 	"github.com/siddharth/lifeos/backend/internal/config"
+	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
+	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/migrations"
 )
 
 // Integration tests run against real Postgres and Redis when TEST_DATABASE_URL and
 // TEST_REDIS_URL are set (see `make test-integration`). They wipe both, so never point them at real data.
 
-const testOrigin = "http://localhost:3000"
+const (
+	testOrigin = "http://localhost:3000"
+	// Test-only key. Never reuse outside tests.
+	testEncryptionKeys = "test:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+)
 
 type testAPI struct {
 	t      *testing.T
 	router *gin.Engine
 	cookie *http.Cookie
+
+	cfg      *config.Config
+	db       *gorm.DB
+	rdb      *redis.Client
+	keyring  *encryption.Keyring
+	queue    *asynq.Client
+	redisOpt asynq.RedisConnOpt
 }
 
-func newIntegrationAPI(t *testing.T) *testAPI {
+// as returns a second client of the same API with its own (empty) cookie jar.
+func (a *testAPI) as() *testAPI {
+	other := *a
+	other.cookie = nil
+	return &other
+}
+
+func newIntegrationAPI(t *testing.T, providers ...integrations.Provider) *testAPI {
 	t.Helper()
 	dbURL, redisURL := os.Getenv("TEST_DATABASE_URL"), os.Getenv("TEST_REDIS_URL")
 	if dbURL == "" || redisURL == "" {
@@ -64,6 +87,9 @@ func newIntegrationAPI(t *testing.T) *testAPI {
 		HTTP:     config.HTTPConfig{AllowedOrigins: []string{testOrigin}},
 		Database: config.DatabaseConfig{URL: dbURL, MaxOpenConns: 5, MaxIdleConns: 1, ConnMaxLifetime: time.Minute},
 		Auth:     config.AuthConfig{SessionTTL: time.Hour, CookieName: "lifeos_session"},
+
+		EncryptionKeys: testEncryptionKeys,
+		SyncInterval:   time.Hour,
 	}
 	db, err := database.Connect(ctx, cfg.Database)
 	if err != nil {
@@ -76,7 +102,17 @@ func newIntegrationAPI(t *testing.T) *testAPI {
 	if err := rdb.FlushDB(ctx).Err(); err != nil {
 		t.Fatal(err)
 	}
+	keyring, err := encryption.ParseKeyring(testEncryptionKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	redisOpt, err := asynq.ParseRedisURI(redisURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := asynq.NewClient(redisOpt)
 	t.Cleanup(func() {
+		_ = queue.Close()
 		_ = rdb.Close()
 		if s, err := db.DB(); err == nil {
 			_ = s.Close()
@@ -84,12 +120,16 @@ func newIntegrationAPI(t *testing.T) *testAPI {
 	})
 
 	gin.SetMode(gin.TestMode)
-	return &testAPI{t: t, router: NewRouter(Deps{
-		Config: cfg,
-		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		DB:     db,
-		Redis:  rdb,
-	})}
+	router := NewRouter(Deps{
+		Config:    cfg,
+		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+		DB:        db,
+		Redis:     rdb,
+		Keyring:   keyring,
+		Queue:     queue,
+		Providers: providers,
+	})
+	return &testAPI{t: t, router: router, cfg: cfg, db: db, rdb: rdb, keyring: keyring, queue: queue, redisOpt: redisOpt}
 }
 
 type apiResponse struct {

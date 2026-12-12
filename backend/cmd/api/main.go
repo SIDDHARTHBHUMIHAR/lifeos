@@ -11,11 +11,15 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/hibiken/asynq"
+
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/httpapi"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
+	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
+	"github.com/siddharth/lifeos/backend/internal/providers"
 )
 
 func main() {
@@ -50,9 +54,23 @@ func run() error {
 	}
 	defer rdb.Close()
 
+	keyring, err := encryption.ParseKeyring(cfg.EncryptionKeys)
+	if err != nil {
+		return err
+	}
+	redisOpt, err := asynq.ParseRedisURI(cfg.Redis.URL)
+	if err != nil {
+		return err
+	}
+	queue := asynq.NewClient(redisOpt)
+	defer queue.Close()
+
 	srv := &http.Server{
-		Addr:         fmt.Sprintf(":%d", cfg.HTTP.Port),
-		Handler:      httpapi.NewRouter(httpapi.Deps{Config: cfg, Log: log, DB: db, Redis: rdb}),
+		Addr: fmt.Sprintf(":%d", cfg.HTTP.Port),
+		Handler: httpapi.NewRouter(httpapi.Deps{
+			Config: cfg, Log: log, DB: db, Redis: rdb,
+			Keyring: keyring, Queue: queue, Providers: providers.Build(cfg, log),
+		}),
 		ReadTimeout:  cfg.HTTP.ReadTimeout,
 		WriteTimeout: cfg.HTTP.WriteTimeout,
 	}
