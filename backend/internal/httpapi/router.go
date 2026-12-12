@@ -90,6 +90,9 @@ func NewRouter(d Deps) *gin.Engine {
 	notificationsSvc := d.Notifications
 	if notificationsSvc == nil {
 		notificationsSvc = notifications.NewService(d.DB, d.Queue, mailer.New(mailer.Config(d.Config.SMTP)), d.Config.FrontendURL, d.Log)
+		if p := d.Config.Push; p.Enabled() {
+			notificationsSvc.SetPush(notifications.PushOptions{PublicKey: p.PublicKey, PrivateKey: p.PrivateKey, Subject: p.Subject})
+		}
 	}
 	integrationsSvc.SetNotifier(notificationsSvc)
 	notifications.NewHandler(notificationsSvc, limiter).RegisterRoutes(v1, requireAuth)

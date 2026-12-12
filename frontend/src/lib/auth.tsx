@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiRequestError, isOffline } from "@/lib/api";
 import { clearOfflineData, notice } from "@/lib/offline";
+import { forgetDevice } from "@/lib/push";
 
 export type User = {
   id: string;
@@ -62,6 +63,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // logout returns false when it couldn't reach the server: the session is still active, so
   // nothing is cleared and the user is told to try again online.
   const logout = useCallback(async () => {
+    if (!navigator.onLine) {
+      notice("You're offline. Sign out once you're back online.");
+      return false;
+    }
+    await forgetDevice();
     try {
       await api<void>("/auth/logout", { method: "POST" });
     } catch (e) {

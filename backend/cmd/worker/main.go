@@ -69,6 +69,9 @@ func run() error {
 	defer queue.Close()
 
 	notificationsSvc := notifications.NewService(db, queue, mailer.New(mailer.Config(cfg.SMTP)), cfg.FrontendURL, log)
+	if cfg.Push.Enabled() {
+		notificationsSvc.SetPush(notifications.PushOptions{PublicKey: cfg.Push.PublicKey, PrivateKey: cfg.Push.PrivateKey, Subject: cfg.Push.Subject})
+	}
 	svc := integrations.NewService(integrations.NewRepository(db),
 		integrations.NewRegistry(providers.Build(cfg, db, notificationsSvc)...), keyring, queue, rdb, log, cfg.SyncInterval)
 	svc.SetNotifier(notificationsSvc)
@@ -79,6 +82,7 @@ func run() error {
 	mux.HandleFunc(notifications.TypeEmail, notificationsSvc.HandleEmail)
 	mux.HandleFunc(notifications.TypeScan, notificationsSvc.HandleScan)
 	mux.HandleFunc(notifications.TypeDigest, notificationsSvc.HandleDigest)
+	mux.HandleFunc(notifications.TypePush, notificationsSvc.HandlePush)
 	financeSvc := finance.NewService(db, notificationsSvc)
 	mux.HandleFunc(finance.TypeRenewals, financeSvc.HandleRenewals)
 	var aiClient *llm.Client

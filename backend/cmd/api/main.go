@@ -68,6 +68,9 @@ func run() error {
 	defer queue.Close()
 
 	notificationsSvc := notifications.NewService(db, queue, mailer.New(mailer.Config(cfg.SMTP)), cfg.FrontendURL, log)
+	if cfg.Push.Enabled() {
+		notificationsSvc.SetPush(notifications.PushOptions{PublicKey: cfg.Push.PublicKey, PrivateKey: cfg.Push.PrivateKey, Subject: cfg.Push.Subject})
+	}
 
 	srv := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.HTTP.Port),

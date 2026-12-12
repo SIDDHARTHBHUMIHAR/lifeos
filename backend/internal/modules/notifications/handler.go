@@ -33,6 +33,9 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFun
 	g.GET("/preferences", h.GetPreferences)
 	g.PUT("/preferences", h.UpdatePreferences)
 	g.POST("/test", h.SendTest)
+	g.GET("/push", h.PushConfig)
+	g.POST("/push/subscriptions", h.Subscribe)
+	g.DELETE("/push/subscriptions", h.Unsubscribe)
 	g.POST("/:id/read", h.MarkRead)
 	g.DELETE("/:id", h.Delete)
 }
@@ -106,6 +109,37 @@ func (h *Handler) SendTest(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{"data": gin.H{"email_configured": h.svc.mailer.Enabled()}})
 }
 
+func (h *Handler) PushConfig(c *gin.Context) {
+	v, err := h.svc.PushConfig(c.Request.Context(), authctx.UserID(c))
+	h.reply(c, v, err)
+}
+
+func (h *Handler) Subscribe(c *gin.Context) {
+	var in SubscriptionInput
+	if !request.BindJSON(c, &in) {
+		return
+	}
+	if err := h.svc.Subscribe(c.Request.Context(), authctx.UserID(c), in, c.Request.UserAgent()); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.NoContent(c)
+}
+
+func (h *Handler) Unsubscribe(c *gin.Context) {
+	var in struct {
+		Endpoint string `json:"endpoint" binding:"required"`
+	}
+	if !request.BindJSON(c, &in) {
+		return
+	}
+	if err := h.svc.Unsubscribe(c.Request.Context(), authctx.UserID(c), in.Endpoint); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.NoContent(c)
+}
+
 func (h *Handler) reply(c *gin.Context, data any, err error) {
 	if err != nil {
 		h.fail(c, err)
@@ -126,6 +160,10 @@ func (h *Handler) fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		response.NotFound(c, "notification not found")
+	case errors.Is(err, ErrPushInvalid):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", "this browser's push subscription isn't from a supported push service", nil)
+	case errors.Is(err, ErrPushDisabled):
+		response.Error(c, http.StatusServiceUnavailable, "push_not_configured", err.Error(), nil)
 	case errors.Is(err, errValidation):
 		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error(), nil)
 	default:

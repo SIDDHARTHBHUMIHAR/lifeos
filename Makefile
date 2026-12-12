@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration api worker web test test-integration lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys api worker web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -34,6 +34,9 @@ migrate-down: ## Roll back the last migration
 
 migration: ## Create a migration: make migration name=create_users
 	cd backend && go run ./cmd/migrate create $(name)
+
+vapid-keys: ## Print a new Web Push (VAPID) key pair for .env
+	cd backend && go run ./cmd/vapidkeys
 
 api: ## Run the API on the host
 	$(ENV) cd backend && go run ./cmd/api

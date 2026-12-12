@@ -7,7 +7,7 @@
 //   Responses served from the save are marked with x-lifeos-saved-at. Sign-in/sign-out and
 //   documents are never saved; the app wipes the saved data on sign-in and sign-out, and a 401
 //   (session ended) wipes it here.
-const VERSION = "v4";
+const VERSION = "v5";
 const STATIC = `lifeos-static-${VERSION}`;
 const PAGES = `lifeos-pages-${VERSION}`;
 const API = "lifeos-api"; // not versioned: survives worker updates, cleared by the app
@@ -109,3 +109,40 @@ async function trim(cache, max) {
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
 }
+
+// --- Web Push ---
+
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch {
+    msg = { title: "LifeOS", body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(msg.title || "LifeOS", {
+      body: msg.body || "",
+      tag: msg.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: msg.url || "/dashboard" },
+    }),
+  );
+});
+
+// Tapping a notification focuses an open LifeOS window (navigating it) or opens one.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/dashboard", self.location.origin);
+  if (target.origin !== self.location.origin) return; // only ever open LifeOS pages
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (!win) return self.clients.openWindow(target.href);
+      return win
+        .focus()
+        .then((w) => (w || win).navigate(target.href))
+        .catch(() => self.clients.openWindow(target.href)); // navigate() needs a controlled window
+    }),
+  );
+});

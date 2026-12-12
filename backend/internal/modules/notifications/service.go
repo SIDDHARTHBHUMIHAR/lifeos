@@ -29,16 +29,18 @@ type Kind struct {
 	Label        string `json:"label"`
 	DefaultInApp bool   `json:"default_in_app"`
 	DefaultEmail bool   `json:"default_email"`
+	// DefaultPush applies once the user turns on push for a device.
+	DefaultPush bool `json:"default_push"`
 }
 
 var kinds = []Kind{
-	{notify.KindEventReminder, "Event reminders", true, true},
-	{notify.KindTaskDue, "Tasks due", true, false},
-	{notify.KindCIFailure, "Failed GitHub Actions runs", true, true},
-	{notify.KindIntegrationError, "Integrations that need attention", true, true},
-	{notify.KindBudgetAlert, "Budget at 80% / exceeded", true, false},
-	{notify.KindSubscriptionRenewal, "Upcoming subscription renewals", true, true},
-	{notify.KindWeeklyReport, "Weekly AI report", true, true},
+	{notify.KindEventReminder, "Event reminders", true, true, true},
+	{notify.KindTaskDue, "Tasks due", true, false, true},
+	{notify.KindCIFailure, "Failed GitHub Actions runs", true, true, true},
+	{notify.KindIntegrationError, "Integrations that need attention", true, true, false},
+	{notify.KindBudgetAlert, "Budget at 80% / exceeded", true, false, true},
+	{notify.KindSubscriptionRenewal, "Upcoming subscription renewals", true, true, false},
+	{notify.KindWeeklyReport, "Weekly AI report", true, true, true},
 }
 
 type Notification struct {
@@ -59,7 +61,11 @@ type Notification struct {
 type Channel struct {
 	InApp bool `json:"in_app"`
 	Email bool `json:"email"`
+	// Push is nil in preferences saved before push existed; channel() fills in the default.
+	Push *bool `json:"push,omitempty"`
 }
+
+func (c Channel) push() bool { return c.Push != nil && *c.Push }
 
 type Channels map[string]Channel
 
@@ -94,18 +100,24 @@ func (Preferences) TableName() string { return "notification_preferences" }
 // channel returns the user's choice for a kind, falling back to defaults. Test notifications
 // always use both channels so SMTP can be verified.
 func (p *Preferences) channel(kind string) Channel {
+	yes := true
 	if kind == notify.KindTest {
-		return Channel{InApp: true, Email: true}
+		return Channel{InApp: true, Email: true, Push: &yes}
 	}
-	if c, ok := p.Channels[kind]; ok {
-		return c
-	}
+	def := Channel{InApp: true, Push: new(bool)}
 	for _, k := range kinds {
 		if k.Kind == kind {
-			return Channel{InApp: k.DefaultInApp, Email: k.DefaultEmail}
+			dp := k.DefaultPush
+			def = Channel{InApp: k.DefaultInApp, Email: k.DefaultEmail, Push: &dp}
 		}
 	}
-	return Channel{InApp: true}
+	if c, ok := p.Channels[kind]; ok {
+		if c.Push == nil {
+			c.Push = def.Push
+		}
+		return c
+	}
+	return def
 }
 
 // Enqueuer is satisfied by *asynq.Client.
@@ -119,6 +131,7 @@ type Service struct {
 	mailer      *mailer.Mailer
 	frontendURL string
 	log         *slog.Logger
+	push        *PushOptions
 }
 
 func NewService(db *gorm.DB, queue Enqueuer, m *mailer.Mailer, frontendURL string, log *slog.Logger) *Service {
@@ -134,7 +147,7 @@ func (s *Service) Notify(ctx context.Context, n notify.Notification) error {
 		return err
 	}
 	ch := prefs.channel(n.Kind)
-	if !ch.InApp && !ch.Email {
+	if !ch.InApp && !ch.Email && !ch.push() {
 		return nil
 	}
 	row := &Notification{
@@ -160,7 +173,16 @@ func (s *Service) Notify(ctx context.Context, n notify.Notification) error {
 		return nil // already notified
 	}
 	if row.EmailStatus != nil && *row.EmailStatus == "pending" {
-		return s.enqueueEmail(ctx, row.ID)
+		if err := s.enqueueEmail(ctx, row.ID); err != nil {
+			return err
+		}
+	}
+	if ch.push() && s.PushEnabled() {
+		var devices int64
+		s.db.WithContext(ctx).Model(&PushSubscription{}).Where("user_id = ?", n.UserID).Count(&devices)
+		if devices > 0 {
+			return s.enqueuePush(ctx, row.ID)
+		}
 	}
 	return nil
 }
@@ -222,6 +244,7 @@ type PreferencesView struct {
 	DigestHour      int      `json:"digest_hour"`
 	Kinds           []Kind   `json:"kinds"`
 	EmailConfigured bool     `json:"email_configured"`
+	PushConfigured  bool     `json:"push_configured"`
 }
 
 func (s *Service) PreferencesView(ctx context.Context, userID uuid.UUID) (*PreferencesView, error) {
@@ -233,7 +256,7 @@ func (s *Service) PreferencesView(ctx context.Context, userID uuid.UUID) (*Prefe
 	for _, k := range kinds {
 		resolved[k.Kind] = p.channel(k.Kind)
 	}
-	return &PreferencesView{Channels: resolved, DigestEnabled: p.DigestEnabled, DigestHour: p.DigestHour, Kinds: kinds, EmailConfigured: s.mailer.Enabled()}, nil
+	return &PreferencesView{Channels: resolved, DigestEnabled: p.DigestEnabled, DigestHour: p.DigestHour, Kinds: kinds, EmailConfigured: s.mailer.Enabled(), PushConfigured: s.PushEnabled()}, nil
 }
 
 type PreferencesInput struct {

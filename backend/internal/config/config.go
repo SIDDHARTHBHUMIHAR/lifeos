@@ -32,7 +32,19 @@ type Config struct {
 	SMTP        SMTPConfig
 	Storage     StorageConfig
 	AI          AIConfig
+	Push        PushConfig
 }
+
+// PushConfig holds the VAPID keys for Web Push (generate with `go run ./cmd/vapidkeys`).
+// Push is off when the keys are empty.
+type PushConfig struct {
+	PublicKey  string
+	PrivateKey string
+	// Subject identifies the sender to push services: a mailto: or https: URL.
+	Subject string
+}
+
+func (p PushConfig) Enabled() bool { return p.PublicKey != "" && p.PrivateKey != "" }
 
 // AIConfig selects an OpenAI-compatible chat-completions provider (decision 23). Groq's free
 // tier by default; leave AI_API_KEY empty to disable the assistant.
@@ -166,6 +178,11 @@ func Load() (*Config, error) {
 		Dir:         getEnv("STORAGE_DIR", "./data/uploads"),
 		MaxFileMB:   getEnvInt("STORAGE_MAX_FILE_MB", 20),
 		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
+	}
+	cfg.Push = PushConfig{
+		PublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
+		PrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),
+		Subject:    getEnv("VAPID_SUBJECT", "mailto:lifeos@example.com"),
 	}
 	cfg.AI = AIConfig{
 		BaseURL: strings.TrimRight(getEnv("AI_BASE_URL", "https://api.groq.com/openai/v1"), "/"),
