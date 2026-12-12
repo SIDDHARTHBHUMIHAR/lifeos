@@ -1,0 +1,45 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+
+// Everything under (app) requires a signed-in user. The API enforces this too; the guard
+// here only decides what to render.
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { user, loading, logout } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && !user) router.replace("/login");
+  }, [loading, user, router]);
+
+  if (loading || !user) {
+    return <div className="flex min-h-screen items-center justify-center text-sm text-zinc-500">Loading…</div>;
+  }
+
+  async function onLogout() {
+    await logout();
+    router.replace("/login");
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-zinc-200 dark:border-zinc-800">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+          <Link href="/dashboard" className="font-semibold tracking-tight">
+            LifeOS
+          </Link>
+          <div className="flex items-center gap-4 text-sm">
+            <span className="hidden text-zinc-500 sm:inline">{user.email}</span>
+            <button onClick={onLogout} className="font-medium hover:underline">
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+    </div>
+  );
+}

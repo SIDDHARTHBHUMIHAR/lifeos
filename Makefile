@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration api web test lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration api web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -44,6 +44,9 @@ web: ## Run the Next.js dev server
 test: ## Run backend and frontend checks
 	cd backend && go test ./...
 	cd frontend && npm run lint
+
+test-integration: ## Backend tests against real Postgres/Redis (wipes the test DB)
+	$(ENV) cd backend && go test -count=1 ./...
 
 lint: ## Vet the backend
 	cd backend && go vet ./...

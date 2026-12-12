@@ -16,6 +16,7 @@ type Config struct {
 	HTTP     HTTPConfig
 	Database DatabaseConfig
 	Redis    RedisConfig
+	Auth     AuthConfig
 }
 
 type HTTPConfig struct {
@@ -35,6 +36,13 @@ type DatabaseConfig struct {
 
 type RedisConfig struct {
 	URL string
+}
+
+type AuthConfig struct {
+	SessionTTL   time.Duration
+	CookieName   string
+	CookieDomain string // empty = host-only cookie on the API host
+	CookieSecure bool
 }
 
 func Load() (*Config, error) {
@@ -58,6 +66,12 @@ func Load() (*Config, error) {
 			URL: os.Getenv("REDIS_URL"),
 		},
 	}
+	cfg.Auth = AuthConfig{
+		SessionTTL:   getEnvDuration("SESSION_TTL", 30*24*time.Hour),
+		CookieName:   getEnv("SESSION_COOKIE_NAME", "lifeos_session"),
+		CookieDomain: os.Getenv("SESSION_COOKIE_DOMAIN"),
+		CookieSecure: getEnvBool("SESSION_COOKIE_SECURE", cfg.Env != "development"),
+	}
 
 	if cfg.Database.URL == "" {
 		return nil, fmt.Errorf("DATABASE_URL is required")
@@ -79,6 +93,13 @@ func getEnv(key, fallback string) string {
 
 func getEnvInt(key string, fallback int) int {
 	if v, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return v
+	}
+	return fallback
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	if v, err := strconv.ParseBool(os.Getenv(key)); err == nil {
 		return v
 	}
 	return fallback

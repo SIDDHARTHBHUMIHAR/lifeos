@@ -46,6 +46,9 @@ func Logger(log *slog.Logger) gin.HandlerFunc {
 			"status", status,
 			"duration_ms", time.Since(start).Milliseconds(),
 		}
+		if len(c.Errors) > 0 {
+			attrs = append(attrs, "error", c.Errors.String())
+		}
 		switch {
 		case status >= http.StatusInternalServerError:
 			log.Error("request", attrs...)
@@ -89,6 +92,33 @@ func CORS(allowed []string) gin.HandlerFunc {
 		}
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
+}
+
+// SameOrigin blocks cross-site requests that change state (CSRF defence in depth on top of
+// SameSite=Lax cookies). Browsers always send Origin on cross-origin writes; clients that send
+// neither Origin nor Sec-Fetch-Site are not browsers and cannot ride a victim's cookies.
+func SameOrigin(allowed []string) gin.HandlerFunc {
+	allowedSet := make(map[string]struct{}, len(allowed))
+	for _, o := range allowed {
+		allowedSet[o] = struct{}{}
+	}
+	return func(c *gin.Context) {
+		switch c.Request.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			c.Next()
+			return
+		}
+		if origin := c.GetHeader("Origin"); origin != "" {
+			if _, ok := allowedSet[origin]; !ok {
+				response.Error(c, http.StatusForbidden, "cross_origin_rejected", "cross-origin request rejected", nil)
+				return
+			}
+		} else if c.GetHeader("Sec-Fetch-Site") == "cross-site" {
+			response.Error(c, http.StatusForbidden, "cross_origin_rejected", "cross-origin request rejected", nil)
 			return
 		}
 		c.Next()

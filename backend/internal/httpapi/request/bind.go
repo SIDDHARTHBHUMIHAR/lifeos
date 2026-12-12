@@ -1,0 +1,64 @@
+// Package request binds and validates JSON bodies, answering with the standard error envelope.
+package request
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
+
+	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
+)
+
+func init() {
+	// Report validation errors by JSON field name rather than Go struct field name.
+	if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
+		v.RegisterTagNameFunc(func(f reflect.StructField) string {
+			name := strings.SplitN(f.Tag.Get("json"), ",", 2)[0]
+			if name == "-" {
+				return ""
+			}
+			return name
+		})
+	}
+}
+
+// BindJSON decodes and validates the body into dst. On failure it writes a 400 and returns false.
+func BindJSON(c *gin.Context, dst any) bool {
+	err := c.ShouldBindJSON(dst)
+	if err == nil {
+		return true
+	}
+
+	var verrs validator.ValidationErrors
+	if errors.As(err, &verrs) {
+		fields := make(map[string]string, len(verrs))
+		for _, fe := range verrs {
+			fields[fe.Field()] = describe(fe)
+		}
+		response.Error(c, 422, "validation_failed", "request validation failed", fields)
+		return false
+	}
+	response.BadRequest(c, "request body must be valid JSON", nil)
+	return false
+}
+
+func describe(fe validator.FieldError) string {
+	switch fe.Tag() {
+	case "required":
+		return "is required"
+	case "email":
+		return "must be a valid email address"
+	case "min":
+		return "must be at least " + fe.Param() + " characters"
+	case "max":
+		return "must be at most " + fe.Param() + " characters"
+	case "timezone":
+		return "must be a valid IANA timezone"
+	default:
+		return "is invalid"
+	}
+}

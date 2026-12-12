@@ -11,7 +11,10 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/middleware"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
+	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
+	"github.com/siddharth/lifeos/backend/internal/modules/users"
+	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
 )
 
 type Deps struct {
@@ -35,6 +38,7 @@ func NewRouter(d Deps) *gin.Engine {
 		middleware.Recovery(d.Log),
 		middleware.Logger(d.Log),
 		middleware.CORS(d.Config.HTTP.AllowedOrigins),
+		middleware.SameOrigin(d.Config.HTTP.AllowedOrigins),
 	)
 
 	r.NoRoute(func(c *gin.Context) { response.NotFound(c, "route not found") })
@@ -42,8 +46,16 @@ func NewRouter(d Deps) *gin.Engine {
 		response.Error(c, 405, "method_not_allowed", "method not allowed", nil)
 	})
 
+	limiter := ratelimit.New(d.Redis, d.Log)
+	usersRepo := users.NewRepository(d.DB)
+	authSvc := auth.NewService(auth.NewRepository(d.DB), usersRepo, d.Redis, d.Log, d.Config.Auth.SessionTTL)
+	authHandler := auth.NewHandler(authSvc, d.Config.Auth, limiter)
+	requireAuth := authHandler.RequireAuth()
+
 	v1 := r.Group("/api/v1")
 	health.NewHandler(d.DB, d.Redis).RegisterRoutes(v1)
+	authHandler.RegisterRoutes(v1)
+	users.NewHandler(users.NewService(usersRepo)).RegisterRoutes(v1, requireAuth)
 
 	return r
 }

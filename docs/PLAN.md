@@ -12,6 +12,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 4 | 2026-12-12 | SQL migrations with goose (embedded). GORM is used for queries only, never `AutoMigrate` | Reviewable, reversible schema changes. |
 | 5 | 2026-12-12 | Go 1.22 (the installed toolchain). Dependencies pinned to versions that support it | Upgrade to a current Go release later as its own change. |
 | 6 | 2026-12-12 | Local ports: API 8000, Postgres 5433, Redis 6379, web 3000 | 8080 (Jenkins) and 5432 (host Postgres) are already in use. |
+| 7 | 2026-12-12 | CSRF defence = SameSite=Lax cookie + server-side Origin allowlist on writes (no CSRF token) | Web and API are same-site; avoids token plumbing. Revisit if they ever become cross-site. |
+| 8 | 2026-12-12 | Register returns 409 for an existing email | Unavoidable without email verification. Login responses never reveal whether an account exists. |
 
 ## Conventions
 
@@ -29,8 +31,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] Migrations tooling (goose) + base migration
 - [x] Docker Compose: Postgres, Redis, migrate, api
 - [x] Next.js frontend scaffold
-- [ ] Auth: register, login, logout, current user, sessions, password hashing (argon2id), rate limiting on auth routes
-- [ ] Users: profile read/update
-- [ ] Frontend: login/register pages, authenticated layout, initial dashboard shell
+- [x] Auth: register, login, logout, sessions (hashed tokens, Redis-cached), argon2id, rate limiting, Origin-based CSRF check
+- [x] Users: `GET/PATCH /users/me` (display name, timezone, avatar, bio)
+- [x] Frontend: login/register pages, authenticated layout, initial dashboard shell
 - [ ] Frontend container in Compose
 - [ ] CI: GitHub Actions running vet, tests, lint and build
