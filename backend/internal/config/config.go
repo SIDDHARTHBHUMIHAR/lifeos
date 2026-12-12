@@ -33,6 +33,8 @@ type Config struct {
 	Storage     StorageConfig
 	AI          AIConfig
 	Push        PushConfig
+	// MetricsAddr is the internal listener for Prometheus metrics (e.g. ":9090"); empty: off.
+	MetricsAddr string
 }
 
 // PushConfig holds the VAPID keys for Web Push (generate with `go run ./cmd/vapidkeys`).
@@ -183,6 +185,7 @@ func Load() (*Config, error) {
 		MaxFileMB:   getEnvInt("STORAGE_MAX_FILE_MB", 20),
 		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
 	}
+	cfg.MetricsAddr = os.Getenv("METRICS_ADDR")
 	cfg.Push = PushConfig{
 		PublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
 		PrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),

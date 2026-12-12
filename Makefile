@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore api worker web test test-integration lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down api worker web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -42,6 +42,7 @@ prod-init: ## Production: generate deploy/prod/.env with fresh secrets (once)
 
 prod-up: ## Production: build and (re)start the stack on 127.0.0.1:8088
 	$(PROD) up -d --build --remove-orphans
+	$(PROD) restart caddy # pick up Caddyfile edits (its admin API is off, so no hot reload)
 
 prod-down: ## Production: stop the stack (data is kept)
 	$(PROD) down
@@ -57,6 +58,12 @@ prod-backup: ## Production: run a backup now (also runs nightly at 02:30)
 
 prod-restore: ## Production: restore a dump, e.g. make prod-restore file=deploy/prod/backups/db/lifeos-2026-12-13.dump
 	deploy/prod/restore.sh $(abspath $(file))
+
+prod-monitoring-up: ## Production: start Prometheus + Grafana (~400 MB RAM) at PUBLIC_URL/grafana/
+	$(PROD) --profile monitoring up -d prometheus grafana
+
+prod-monitoring-down: ## Production: stop Prometheus + Grafana (metrics history is kept)
+	$(PROD) --profile monitoring stop prometheus grafana
 
 vapid-keys: ## Print a new Web Push (VAPID) key pair for .env
 	cd backend && go run ./cmd/vapidkeys

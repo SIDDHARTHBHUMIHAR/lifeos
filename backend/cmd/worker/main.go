@@ -24,6 +24,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/platform/llm"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"github.com/siddharth/lifeos/backend/internal/providers"
 )
 
@@ -77,6 +78,9 @@ func run() error {
 	svc.SetNotifier(notificationsSvc)
 
 	mux := asynq.NewServeMux()
+	mux.Use(metrics.Jobs)
+	stopMetrics := metrics.Serve(cfg.MetricsAddr, log)
+	defer stopMetrics(context.Background())
 	mux.HandleFunc(integrations.TypeSync, svc.HandleSyncTask)
 	mux.HandleFunc(integrations.TypeEnqueueDue, svc.HandleEnqueueDue)
 	mux.HandleFunc(notifications.TypeEmail, notificationsSvc.HandleEmail)

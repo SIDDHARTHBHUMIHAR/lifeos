@@ -21,6 +21,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"github.com/siddharth/lifeos/backend/internal/providers"
 )
 
@@ -83,6 +84,8 @@ func run() error {
 		WriteTimeout: cfg.HTTP.WriteTimeout,
 	}
 
+	stopMetrics := metrics.Serve(cfg.MetricsAddr, log)
+
 	errCh := make(chan error, 1)
 	go func() {
 		log.Info("api listening", "addr", srv.Addr, "env", cfg.Env)
@@ -101,5 +104,6 @@ func run() error {
 	log.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.HTTP.ShutdownTimeout)
 	defer cancel()
+	stopMetrics(shutdownCtx)
 	return srv.Shutdown(shutdownCtx)
 }

@@ -26,6 +26,7 @@ PUBLIC_URL=https://${HOST:-your-pc.your-tailnet.ts.net}
 POSTGRES_PASSWORD=$(hex 24)
 REDIS_PASSWORD=$(hex 24)
 ENCRYPTION_KEYS=k1:$(rand 32)
+GRAFANA_ADMIN_PASSWORD=$(hex 16)
 ${VAPID}
 VAPID_SUBJECT=mailto:lifeos@example.com
 

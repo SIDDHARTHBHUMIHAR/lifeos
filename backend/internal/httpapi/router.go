@@ -29,6 +29,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/llm"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
 	"github.com/siddharth/lifeos/backend/internal/platform/storage"
 )
@@ -72,6 +73,7 @@ func NewRouter(d Deps) *gin.Engine {
 		middleware.RequestID(),
 		middleware.Recovery(d.Log),
 		middleware.Logger(d.Log),
+		metrics.HTTP(),
 		middleware.CORS(d.Config.HTTP.AllowedOrigins),
 		middleware.SameOrigin(d.Config.HTTP.AllowedOrigins),
 	)

@@ -1,0 +1,12 @@
+# Scrapes the internal metrics listeners of the API and worker (METRICS_ADDR=:9090).
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: api
+    static_configs: [{ targets: ["api:9090"] }]
+  - job_name: worker
+    static_configs: [{ targets: ["worker:9090"] }]
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
