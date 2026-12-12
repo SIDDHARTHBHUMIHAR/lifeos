@@ -51,7 +51,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex shrink-0 items-center gap-3 text-sm">
             <NotificationBell />
-            <span className="hidden text-zinc-500 sm:inline">{user.email}</span>
+            <span className="hidden text-zinc-500 2xl:inline">{user.email}</span>
             <button onClick={onLogout} className="hidden font-medium hover:underline lg:inline">
               Sign out
             </button>

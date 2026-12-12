@@ -108,3 +108,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **CD**: pull-based deploys (decision 27): CI publishes production images only after all checks; `deploy/prod/autodeploy.sh` + cron every 5 min; production moved to `~/lifeos-prod`. Verified: first deploy in 29 s from CI images, idempotent re-run, rollback drill (simulated failed health check → previous release restored, failed commit not retried), old images pruned (current + previous kept), and this commit deployed itself via cron
 - [x] Owner: production GitHub App (installed; permissions fixed after the first sync hit a 403, which also led to per-resource permission handling), LeetCode `sidd_rai`, push on the phone. Commits in this repo are now authored as SIDDHARTHBHUMIHAR (the old email belongs to sp3640, so earlier commits count for that account)
 - **All SOP §20 acceptance criteria met (2026-12-13).**
+
+## Phase 8 – Platform Expansion (owner's priorities: advanced analytics, self-hosting package)
+
+- [x] **8a. Insights** (`/insights`, `GET /api/v1/insights?days=30..365`): daily series of tasks completed, habit completion (scheduled habits only), coding activity, spending and notes in the user's timezone; weekday profiles ("best day"); correlations between areas (Pearson over shared days, shown only with ≥14 active days, ≥5 non-zero days per series and |r| ≥ 0.3) with a plain-language "on days you code, you complete more tasks: 2.7 vs 0.5" comparison; 12-month timeline; goal forecasts (progress vs a steady pace to the deadline, projected finish, needed pace per week). Pure SQL/Go, no AI. Verified with a seeded year of patterned data (dev DB account `insights-demo@example.com`): the planted patterns were found
+- [ ] **8b. Self-hosting package**

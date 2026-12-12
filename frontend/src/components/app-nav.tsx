@@ -32,6 +32,7 @@ const primary: Item[] = [
 const secondary: { href: string; label: string; match?: string }[] = [
   { href: "/projects", label: "Projects" },
   { href: "/goals", label: "Goals" },
+  { href: "/insights", label: "Insights" },
   { href: "/habits", label: "Habits" },
   { href: "/finance", label: "Finance" },
   { href: "/knowledge", label: "Knowledge" },
@@ -49,7 +50,7 @@ function isActive(pathname: string, href: string, match?: string) {
 export function DesktopNav() {
   const pathname = usePathname();
   return (
-    <nav className="hidden min-w-0 items-center gap-5 text-sm lg:flex" aria-label="Main">
+    <nav className="hidden min-w-0 items-center gap-4 text-sm lg:flex xl:gap-5" aria-label="Main">
       {desktop.map((i) => {
         const active = isActive(pathname, i.href, "match" in i ? i.match : undefined);
         return (

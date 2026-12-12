@@ -20,6 +20,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/goals"
 	"github.com/siddharth/lifeos/backend/internal/modules/habits"
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
+	"github.com/siddharth/lifeos/backend/internal/modules/insights"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
@@ -137,6 +138,7 @@ func NewRouter(d Deps) *gin.Engine {
 	calendar.NewHandler(calendarSvc).RegisterRoutes(v1, requireAuth)
 	goalsSvc := goals.NewService(d.DB)
 	goals.NewHandler(goalsSvc).RegisterRoutes(v1, requireAuth)
+	insights.NewHandler(insights.NewService(d.DB, goalsSvc)).RegisterRoutes(v1, requireAuth)
 	habitsSvc := habits.NewService(d.DB)
 	habits.NewHandler(habitsSvc).RegisterRoutes(v1, requireAuth)
 
