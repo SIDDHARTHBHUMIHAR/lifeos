@@ -71,6 +71,26 @@ jobs:
       - working-directory: backend
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
+  deploy-config:
+    name: Deploy config (shellcheck, compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: shellcheck
+        run: shellcheck deploy/prod/*.sh
+      - name: Production compose file is valid
+        run: |
+          cat > /tmp/prod.env <<'ENV'
+          PUBLIC_URL=https://ci.example.ts.net
+          POSTGRES_PASSWORD=ci
+          REDIS_PASSWORD=ci
+          ENCRYPTION_KEYS=k1:Y2ktb25seS1rZXktY2ktb25seS1rZXktY2ktb25seTE=
+          GRAFANA_ADMIN_PASSWORD=ci
+          ENV
+          docker compose --env-file /tmp/prod.env -f deploy/prod/compose.yml --profile monitoring config --quiet
+      - name: Caddyfile is valid
+        run: docker run --rm -v "$PWD/deploy/prod/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
   frontend:
     name: Frontend (lint, typecheck, build, audit)
     runs-on: ubuntu-latest

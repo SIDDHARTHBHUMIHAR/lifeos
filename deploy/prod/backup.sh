@@ -31,8 +31,9 @@ fi
 
 # Retention: the 7 newest dumps, plus the newest 4 taken on a Sunday.
 cd /backups/db
-keep=$( { ls -1 lifeos-*.dump | sort -r | head -7
-          for f in $(ls -1 lifeos-*.dump | sort -r); do
+all=$(printf '%s\n' lifeos-*.dump | sort -r) # names are lifeos-YYYY-MM-DD.dump
+keep=$( { echo "$all" | head -7
+          for f in $all; do
             d=${f#lifeos-}; d=${d%.dump}
             [ "$(date -d "$d" +%u 2>/dev/null || echo 0)" = 7 ] && echo "$f"
           done | head -4; } | sort -u)
@@ -43,4 +44,4 @@ done
 date -Iseconds > /backups/last-success
 # Hand the files to the host user so backups can be read and copied off this machine.
 chown -R "${HOST_UID:-1000}:${HOST_GID:-1000}" /backups
-echo "backup ok: $out ($(du -h "$out" | cut -f1)); $(ls -1 lifeos-*.dump | wc -l) dumps kept"
+echo "backup ok: $out ($(du -h "$out" | cut -f1)); $(printf '%s\n' lifeos-*.dump | wc -l) dumps kept"
