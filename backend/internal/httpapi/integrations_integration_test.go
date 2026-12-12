@@ -44,8 +44,10 @@ func (f *fakeProvider) OnDisconnect(_ context.Context, _ *integrations.Integrati
 }
 
 func (a *testAPI) integrationsService(p integrations.Provider) *integrations.Service {
-	return integrations.NewService(integrations.NewRepository(a.db), integrations.NewRegistry(p), a.keyring, a.queue, a.rdb,
+	svc := integrations.NewService(integrations.NewRepository(a.db), integrations.NewRegistry(p), a.keyring, a.queue, a.rdb,
 		slog.New(slog.NewTextHandler(io.Discard, nil)), a.cfg.SyncInterval)
+	svc.SetNotifier(a.notifications)
+	return svc
 }
 
 func (a *testAPI) pendingSyncTasks() int {

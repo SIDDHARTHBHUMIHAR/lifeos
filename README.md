@@ -17,9 +17,10 @@ Go (any version 1.21+; the `go` command fetches the 1.27.5 toolchain pinned in `
 
 ```bash
 cp .env.example .env
-make infra-up      # Postgres :5433, Redis :6379
+make infra-up      # Postgres :5433, Redis :6379, Mailpit (email) http://localhost:8025
 make migrate
 make api           # http://localhost:8000/api/v1/health/ready
+make worker        # background jobs: syncs, reminders, emails
 make web           # http://localhost:3000
 ```
 

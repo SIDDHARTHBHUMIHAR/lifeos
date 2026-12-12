@@ -13,6 +13,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
+	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 )
 
 // Enqueuer is satisfied by *asynq.Client.
@@ -28,7 +29,11 @@ type Service struct {
 	rdb          *redis.Client
 	log          *slog.Logger
 	syncInterval time.Duration
+	notifier     notify.Notifier // optional
 }
+
+// SetNotifier enables "reconnect needed" notifications.
+func (s *Service) SetNotifier(n notify.Notifier) { s.notifier = n }
 
 func NewService(repo *Repository, registry *Registry, keyring *encryption.Keyring, queue Enqueuer, rdb *redis.Client, log *slog.Logger, syncInterval time.Duration) *Service {
 	return &Service{repo: repo, registry: registry, keyring: keyring, queue: queue, rdb: rdb, log: log, syncInterval: syncInterval}
@@ -217,6 +222,18 @@ func (s *Service) RunSync(ctx context.Context, integrationID uuid.UUID, trigger 
 	if err := s.repo.FinishRun(recordCtx, run, status); err != nil {
 		log.Error("failed to record sync result", "error", err)
 	}
+	if status == StatusReauthRequired && integ.Status != StatusReauthRequired && s.notifier != nil {
+		err := s.notifier.Notify(recordCtx, notify.Notification{
+			UserID: integ.UserID, Kind: notify.KindIntegrationError,
+			Title:     "Reconnect " + providerLabel(integ.Provider),
+			Body:      "LifeOS can no longer sync " + providerLabel(integ.Provider) + ". Reconnect it to resume syncing.",
+			Link:      "/settings/integrations",
+			DedupeKey: fmt.Sprintf("integration:%s:reauth:%s", integ.ID, finished.Format(time.DateOnly)),
+		})
+		if err != nil {
+			log.Warn("reconnect notification failed", "error", err)
+		}
+	}
 
 	if syncErr != nil {
 		log.Warn("sync failed", "attempt", attempt, "error", syncErr)
@@ -295,6 +312,16 @@ func (s *Service) loadCredentials(ctx context.Context, integrationID uuid.UUID) 
 		return nil, err
 	}
 	return &c, nil
+}
+
+func providerLabel(p string) string {
+	switch p {
+	case "github":
+		return "GitHub"
+	case "leetcode":
+		return "LeetCode"
+	}
+	return p
 }
 
 func optional(s string) *string {

@@ -29,6 +29,17 @@ type Config struct {
 	FrontendURL string
 	GitHub      GitHubConfig
 	LeetCode    LeetCodeConfig
+	SMTP        SMTPConfig
+}
+
+// SMTPConfig configures outgoing email. Leaving Host empty disables email notifications.
+type SMTPConfig struct {
+	Host     string
+	Port     int
+	Username string
+	Password string
+	From     string
+	TLS      string // starttls | tls | none
 }
 
 // LeetCodeConfig controls public-profile sync. Manual entry is always available.
@@ -114,6 +125,17 @@ func Load() (*Config, error) {
 		CallbackURL:  getEnv("GITHUB_APP_CALLBACK_URL", "http://localhost:8000/api/v1/auth/github/callback"),
 		APIBaseURL:   strings.TrimRight(getEnv("GITHUB_API_URL", "https://api.github.com"), "/"),
 		OAuthBaseURL: strings.TrimRight(getEnv("GITHUB_OAUTH_URL", "https://github.com"), "/"),
+	}
+	cfg.SMTP = SMTPConfig{
+		Host:     os.Getenv("SMTP_HOST"),
+		Port:     getEnvInt("SMTP_PORT", 587),
+		Username: os.Getenv("SMTP_USERNAME"),
+		Password: os.Getenv("SMTP_PASSWORD"),
+		From:     getEnv("SMTP_FROM", "LifeOS <notifications@lifeos.local>"),
+		TLS:      getEnv("SMTP_TLS", "starttls"),
+	}
+	if cfg.SMTP.TLS == "none" && cfg.IsProduction() {
+		return nil, fmt.Errorf("SMTP_TLS=none is only allowed outside production")
 	}
 	cfg.LeetCode = LeetCodeConfig{
 		SyncEnabled: getEnvBool("LEETCODE_SYNC_ENABLED", true),

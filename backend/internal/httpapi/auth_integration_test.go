@@ -22,9 +22,12 @@ import (
 
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
+	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
+	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 	"github.com/siddharth/lifeos/backend/migrations"
 )
 
@@ -48,6 +51,15 @@ type testAPI struct {
 	keyring  *encryption.Keyring
 	queue    *asynq.Client
 	redisOpt asynq.RedisConnOpt
+
+	notifications *notifications.Service
+}
+
+// lazyNotifier lets providers be built before the notifications service exists.
+type lazyNotifier struct{ svc *notifications.Service }
+
+func (l *lazyNotifier) Notify(ctx context.Context, n notify.Notification) error {
+	return l.svc.Notify(ctx, n)
 }
 
 // as returns a second client of the same API with its own (empty) cookie jar.
@@ -58,11 +70,11 @@ func (a *testAPI) as() *testAPI {
 }
 
 func newIntegrationAPI(t *testing.T, providers ...integrations.Provider) *testAPI {
-	return newIntegrationAPIWith(t, func(*config.Config, *gorm.DB) []integrations.Provider { return providers })
+	return newIntegrationAPIWith(t, func(*config.Config, *gorm.DB, notify.Notifier) []integrations.Provider { return providers })
 }
 
 // newIntegrationAPIWith lets a test adjust config and build providers that need the database.
-func newIntegrationAPIWith(t *testing.T, setup func(cfg *config.Config, db *gorm.DB) []integrations.Provider) *testAPI {
+func newIntegrationAPIWith(t *testing.T, setup func(cfg *config.Config, db *gorm.DB, n notify.Notifier) []integrations.Provider) *testAPI {
 	t.Helper()
 	dbURL, redisURL := os.Getenv("TEST_DATABASE_URL"), os.Getenv("TEST_REDIS_URL")
 	if dbURL == "" || redisURL == "" {
@@ -125,18 +137,25 @@ func newIntegrationAPIWith(t *testing.T, setup func(cfg *config.Config, db *gorm
 		}
 	})
 
-	providers := setup(cfg, db)
+	// Settings a test may change in setup (e.g. SMTP) are read when the services are built below.
+	notifier := &lazyNotifier{}
+	providers := setup(cfg, db, notifier)
+	notificationsSvc := notifications.NewService(db, queue, mailer.New(mailer.Config(cfg.SMTP)), cfg.FrontendURL,
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	notifier.svc = notificationsSvc
 	gin.SetMode(gin.TestMode)
 	router := NewRouter(Deps{
-		Config:    cfg,
-		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
-		DB:        db,
-		Redis:     rdb,
-		Keyring:   keyring,
-		Queue:     queue,
-		Providers: providers,
+		Config:        cfg,
+		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
+		DB:            db,
+		Redis:         rdb,
+		Keyring:       keyring,
+		Queue:         queue,
+		Providers:     providers,
+		Notifications: notificationsSvc,
 	})
-	return &testAPI{t: t, router: router, cfg: cfg, db: db, rdb: rdb, keyring: keyring, queue: queue, redisOpt: redisOpt}
+	return &testAPI{t: t, router: router, cfg: cfg, db: db, rdb: rdb, keyring: keyring, queue: queue, redisOpt: redisOpt,
+		notifications: notificationsSvc}
 }
 
 type apiResponse struct {

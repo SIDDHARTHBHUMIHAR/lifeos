@@ -20,9 +20,11 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
+	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
 	"github.com/siddharth/lifeos/backend/internal/modules/tasks"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
+	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
 )
 
@@ -35,6 +37,8 @@ type Deps struct {
 	Keyring   *encryption.Keyring
 	Queue     integrations.Enqueuer
 	Providers []integrations.Provider
+	// Notifications is optional; one is built from Config.SMTP when nil.
+	Notifications *notifications.Service
 }
 
 func NewRouter(d Deps) *gin.Engine {
@@ -73,6 +77,13 @@ func NewRouter(d Deps) *gin.Engine {
 	integrationsSvc := integrations.NewService(integrations.NewRepository(d.DB), integrations.NewRegistry(d.Providers...),
 		d.Keyring, d.Queue, d.Redis, d.Log, d.Config.SyncInterval)
 	integrations.NewHandler(integrationsSvc, limiter).RegisterRoutes(v1, requireAuth)
+
+	notificationsSvc := d.Notifications
+	if notificationsSvc == nil {
+		notificationsSvc = notifications.NewService(d.DB, d.Queue, mailer.New(mailer.Config(d.Config.SMTP)), d.Config.FrontendURL, d.Log)
+	}
+	integrationsSvc.SetNotifier(notificationsSvc)
+	notifications.NewHandler(notificationsSvc, limiter).RegisterRoutes(v1, requireAuth)
 
 	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)

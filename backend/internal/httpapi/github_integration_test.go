@@ -23,6 +23,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 )
 
 // fakeGitHub implements the slice of github.com + api.github.com that LifeOS uses.
@@ -176,17 +177,18 @@ type githubTest struct {
 func newGitHubTest(t *testing.T) *githubTest {
 	gh := newFakeGitHub(t)
 	var provider *github.Provider
-	api := newIntegrationAPIWith(t, func(cfg *config.Config, db *gorm.DB) []integrations.Provider {
+	api := newIntegrationAPIWith(t, func(cfg *config.Config, db *gorm.DB, n notify.Notifier) []integrations.Provider {
 		cfg.GitHub = config.GitHubConfig{
 			ClientID: "Iv1.test", ClientSecret: "secret", AppSlug: "lifeos-test",
 			CallbackURL: "http://localhost:8000/api/v1/auth/github/callback",
 			APIBaseURL:  gh.srv.URL, OAuthBaseURL: gh.srv.URL,
 		}
-		provider = github.NewProvider(github.NewClient(cfg.GitHub), github.NewStore(db))
+		provider = github.NewProvider(github.NewClient(cfg.GitHub), github.NewStore(db), n)
 		return []integrations.Provider{provider}
 	})
 	svc := integrations.NewService(integrations.NewRepository(api.db), integrations.NewRegistry(provider), api.keyring,
 		api.queue, api.rdb, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Hour)
+	svc.SetNotifier(api.notifications)
 	return &githubTest{testAPI: api, gh: gh, provider: provider, svc: svc}
 }
 
@@ -347,6 +349,17 @@ func TestGitHubSignInSyncAndDisconnect(t *testing.T) {
 	g.db.Raw("SELECT count(*) FROM github_commits").Scan(&commits)
 	if commits != 2 {
 		t.Errorf("commits after resync = %d, want 2", commits)
+	}
+	// The first sync stays quiet; later syncs alert on fresh CI failures, once per run.
+	_ = g.svc.RunSync(ctx, integID, integrations.TriggerSchedule, 1)
+	ci := 0
+	for _, title := range g.notificationTitles() {
+		if title == "CI failed: octocat/active · CI" {
+			ci++
+		}
+	}
+	if ci != 1 {
+		t.Errorf("CI failure notifications = %d, want 1: %v", ci, g.notificationTitles())
 	}
 
 	// Signing in again recognises the linked GitHub identity.

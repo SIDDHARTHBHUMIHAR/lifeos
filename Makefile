@@ -8,11 +8,11 @@ ENV := set -a; [ -f .env ] && . ./.env; set +a;
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
 
-infra-up: ## Start Postgres and Redis only
-	$(COMPOSE) up -d postgres redis
+infra-up: ## Start Postgres, Redis and Mailpit (http://localhost:8025)
+	$(COMPOSE) up -d postgres redis mailpit
 
-infra-down: ## Stop Postgres and Redis
-	$(COMPOSE) stop postgres redis
+infra-down: ## Stop Postgres, Redis and Mailpit
+	$(COMPOSE) stop postgres redis mailpit
 
 up: ## Build and start the full stack in Docker
 	$(COMPOSE) up -d --build

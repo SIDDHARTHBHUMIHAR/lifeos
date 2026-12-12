@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 )
 
 // Sync limits keep one run well inside GitHub's 5,000 requests/hour for user tokens.
@@ -24,12 +25,13 @@ const (
 
 // Provider implements integrations.Provider for GitHub.
 type Provider struct {
-	client *Client
-	store  *Store
+	client   *Client
+	store    *Store
+	notifier notify.Notifier // optional
 }
 
-func NewProvider(client *Client, store *Store) *Provider {
-	return &Provider{client: client, store: store}
+func NewProvider(client *Client, store *Store, notifier notify.Notifier) *Provider {
+	return &Provider{client: client, store: store, notifier: notifier}
 }
 
 func (p *Provider) Name() string { return ProviderName }
@@ -258,7 +260,35 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 		return err
 	}
 	r.stats["workflow_runs"] += len(rows)
+	r.notifyFailures(ctx, gr, rows)
 	return nil
+}
+
+// notifyFailures alerts about failed runs from the last day. It skips the first sync, which
+// would otherwise replay months of old failures; dedupe keys make repeats harmless.
+func (r *syncRun) notifyFailures(ctx context.Context, gr ghRepo, runs []WorkflowRun) {
+	if r.p.notifier == nil || r.sc.Integration.LastSuccessAt == nil {
+		return
+	}
+	for _, w := range runs {
+		if w.Conclusion == nil || *w.Conclusion != "failure" || time.Since(w.GitHubUpdatedAt) > 24*time.Hour {
+			continue
+		}
+		branch := ""
+		if w.HeadBranch != nil {
+			branch = " on " + *w.HeadBranch
+		}
+		err := r.p.notifier.Notify(ctx, notify.Notification{
+			UserID: r.sc.Integration.UserID, Kind: notify.KindCIFailure,
+			Title:     fmt.Sprintf("CI failed: %s · %s", gr.FullName, w.Name),
+			Body:      fmt.Sprintf("Workflow %q failed%s.\n%s", w.Name, branch, w.HTMLURL),
+			Link:      "/developer",
+			DedupeKey: fmt.Sprintf("ci:%d", w.GitHubID),
+		})
+		if err != nil {
+			r.sc.Log.Warn("ci failure notification failed", "error", err)
+		}
+	}
 }
 
 func (r *syncRun) syncContributions(ctx context.Context) error {

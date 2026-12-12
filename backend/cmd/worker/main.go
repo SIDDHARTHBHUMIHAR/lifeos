@@ -14,10 +14,12 @@ import (
 
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
+	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/providers"
 )
 
@@ -62,12 +64,17 @@ func run() error {
 	queue := asynq.NewClient(redisOpt)
 	defer queue.Close()
 
+	notificationsSvc := notifications.NewService(db, queue, mailer.New(mailer.Config(cfg.SMTP)), cfg.FrontendURL, log)
 	svc := integrations.NewService(integrations.NewRepository(db),
-		integrations.NewRegistry(providers.Build(cfg, db)...), keyring, queue, rdb, log, cfg.SyncInterval)
+		integrations.NewRegistry(providers.Build(cfg, db, notificationsSvc)...), keyring, queue, rdb, log, cfg.SyncInterval)
+	svc.SetNotifier(notificationsSvc)
 
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(integrations.TypeSync, svc.HandleSyncTask)
 	mux.HandleFunc(integrations.TypeEnqueueDue, svc.HandleEnqueueDue)
+	mux.HandleFunc(notifications.TypeEmail, notificationsSvc.HandleEmail)
+	mux.HandleFunc(notifications.TypeScan, notificationsSvc.HandleScan)
+	mux.HandleFunc(notifications.TypeDigest, notificationsSvc.HandleDigest)
 
 	server := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:     cfg.WorkerConcurrency,
@@ -85,6 +92,13 @@ func run() error {
 	if _, err := scheduler.Register("@every 5m", asynq.NewTask(integrations.TypeEnqueueDue, nil),
 		asynq.Unique(4*time.Minute)); err != nil {
 		return err
+	}
+
+	// Reminders are checked every minute; digests hourly (each user picks their local hour).
+	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest} {
+		if _, err := scheduler.Register(spec, asynq.NewTask(task, nil), asynq.Unique(50*time.Second), asynq.MaxRetry(1)); err != nil {
+			return err
+		}
 	}
 
 	if err := server.Start(mux); err != nil {

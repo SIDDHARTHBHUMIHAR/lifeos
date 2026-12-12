@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { NotificationBell } from "@/components/notification-bell";
 import { useAuth } from "@/lib/auth";
 
 // Everything under (app) requires a signed-in user. The API enforces this too; the guard
@@ -51,10 +52,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               Developer
             </Link>
             <Link href="/settings/integrations" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Integrations
+              Settings
             </Link>
           </nav>
-          <div className="flex shrink-0 items-center gap-4 text-sm">
+          <div className="flex shrink-0 items-center gap-3 text-sm">
+            <NotificationBell />
             <span className="hidden text-zinc-500 sm:inline">{user.email}</span>
             <button onClick={onLogout} className="font-medium hover:underline">
               Sign out

@@ -20,6 +20,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
+	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 )
 
 // fakeLeetCode answers the GraphQL queries LifeOS sends, keyed by which root field they ask for.
@@ -103,7 +104,7 @@ func (f *fakeLeetCode) serve(w http.ResponseWriter, r *http.Request) {
 func newLeetCodeTest(t *testing.T) (*testAPI, *fakeLeetCode, *integrations.Service) {
 	fake, url := newFakeLeetCode(t)
 	var provider *leetcode.Provider
-	api := newIntegrationAPIWith(t, func(cfg *config.Config, db *gorm.DB) []integrations.Provider {
+	api := newIntegrationAPIWith(t, func(cfg *config.Config, db *gorm.DB, n notify.Notifier) []integrations.Provider {
 		cfg.LeetCode = config.LeetCodeConfig{SyncEnabled: true, GraphQLURL: url}
 		provider = leetcode.NewProvider(leetcode.NewClient(url), leetcode.NewStore(db))
 		return []integrations.Provider{provider}

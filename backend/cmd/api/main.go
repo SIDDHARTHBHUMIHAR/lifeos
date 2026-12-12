@@ -15,10 +15,12 @@ import (
 
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/httpapi"
+	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
+	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/providers"
 )
 
@@ -65,11 +67,14 @@ func run() error {
 	queue := asynq.NewClient(redisOpt)
 	defer queue.Close()
 
+	notificationsSvc := notifications.NewService(db, queue, mailer.New(mailer.Config(cfg.SMTP)), cfg.FrontendURL, log)
+
 	srv := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.HTTP.Port),
 		Handler: httpapi.NewRouter(httpapi.Deps{
 			Config: cfg, Log: log, DB: db, Redis: rdb,
-			Keyring: keyring, Queue: queue, Providers: providers.Build(cfg, db),
+			Keyring: keyring, Queue: queue, Providers: providers.Build(cfg, db, notificationsSvc),
+			Notifications: notificationsSvc,
 		}),
 		ReadTimeout:  cfg.HTTP.ReadTimeout,
 		WriteTimeout: cfg.HTTP.WriteTimeout,

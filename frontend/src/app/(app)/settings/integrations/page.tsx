@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { SettingsNav } from "@/components/settings-nav";
 import { api, ApiRequestError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { githubConnectURL, githubErrorMessage } from "@/lib/github";
@@ -39,6 +40,7 @@ function Integrations() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
+      <SettingsNav />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Integrations</h1>
         <p className="mt-1 text-sm text-zinc-500">Connect the services LifeOS keeps in sync. Data refreshes in the background every hour.</p>
