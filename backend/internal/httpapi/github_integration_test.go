@@ -35,6 +35,7 @@ type fakeGitHub struct {
 	refreshTokens map[string]string // refresh token -> next generation suffix
 	revoked       []string
 	rateLimited   bool
+	denied        map[string]bool // API paths answered 403 "Resource not accessible by integration"
 	tokenGen      int
 	userID        int64
 	email         string
@@ -60,6 +61,11 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	write := func(v any) { _ = json.NewEncoder(w).Encode(v) }
+	if f.denied[r.URL.Path] {
+		w.WriteHeader(http.StatusForbidden)
+		write(map[string]string{"message": "Resource not accessible by integration"})
+		return
+	}
 
 	if r.URL.Path == "/login/oauth/access_token" {
 		_ = r.ParseForm()
@@ -520,4 +526,33 @@ func sumDays(api *testAPI, n int) map[string]float64 {
 		}
 	}
 	return out
+}
+
+func TestGitHubSyncSkipsDataWithoutPermission(t *testing.T) {
+	g := newGitHubTest(t)
+	// The app was installed without the Issues and Actions permissions.
+	g.gh.mu.Lock()
+	g.gh.denied = map[string]bool{"/repos/octocat/active/issues": true, "/repos/octocat/active/actions/runs": true}
+	g.gh.mu.Unlock()
+	g.oauthRoundTrip("/api/v1/auth/github/login", "good-code", nil)
+	integID := g.integrationID("mona@example.com")
+	if err := g.svc.RunSync(context.Background(), integID, integrations.TriggerConnect, 1); err != nil {
+		t.Fatalf("sync failed instead of skipping: %v", err)
+	}
+	run := g.do("GET", "/api/v1/integrations/github/history", nil).body["data"].([]any)[0].(map[string]any)
+	stats := run["stats"].(map[string]any)
+	if run["status"] != "succeeded" || stats["commits"] != float64(2) || stats["pull_requests"] != float64(2) ||
+		stats["skipped_issues"] != float64(1) || stats["skipped_workflow runs"] != float64(1) {
+		t.Fatalf("sync run: %v", run)
+	}
+	// The user is told exactly which permissions to grant.
+	titles := strings.Join(g.notificationTitles(), " | ")
+	if !strings.Contains(titles, "GitHub: LifeOS can't read issues") || !strings.Contains(titles, "GitHub: LifeOS can't read workflow runs") {
+		t.Errorf("notifications: %s", titles)
+	}
+	var body string
+	g.db.Raw(`SELECT body FROM notifications WHERE title = 'GitHub: LifeOS can''t read workflow runs'`).Scan(&body)
+	if !strings.Contains(body, `"Actions"`) || !strings.Contains(body, "on /repos/octocat/active/actions/runs: Resource not accessible by integration") {
+		t.Errorf("notification body: %s", body)
+	}
 }

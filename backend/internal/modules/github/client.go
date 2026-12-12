@@ -246,7 +246,17 @@ func checkResponse(res *http.Response) error {
 	if res.StatusCode < 300 {
 		return nil
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1<<16))
+	// GitHub explains failures in {"message": ...} (e.g. "Resource not accessible by
+	// integration" for a permission the app lacks); keep it for the sync error.
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+	var gh struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(body, &gh)
+	path := ""
+	if res.Request != nil && res.Request.URL != nil {
+		path = res.Request.URL.Path
+	}
 
 	if res.StatusCode == http.StatusUnauthorized {
 		return errUnauthorized
@@ -268,15 +278,28 @@ func checkResponse(res *http.Response) error {
 			}
 		}
 	}
+	se := &statusError{code: res.StatusCode, path: path, message: truncate(gh.Message, 200)}
 	if res.StatusCode >= 500 {
-		return transientError{&statusError{res.StatusCode}}
+		return transientError{se}
 	}
-	return &statusError{res.StatusCode}
+	return se
 }
 
-type statusError struct{ code int }
+type statusError struct {
+	code          int
+	path, message string
+}
 
-func (e *statusError) Error() string { return fmt.Sprintf("github: status %d", e.code) }
+func (e *statusError) Error() string {
+	s := fmt.Sprintf("github: status %d", e.code)
+	if e.path != "" {
+		s += " on " + e.path
+	}
+	if e.message != "" {
+		s += ": " + e.message
+	}
+	return s
+}
 
 // transientError marks network and 5xx failures, which are retried rather than treated as revocation.
 type transientError struct{ err error }

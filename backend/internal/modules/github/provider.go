@@ -164,7 +164,7 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 	sinceParam := url.QueryEscape(since.Format(time.RFC3339))
 
 	var languages map[string]any
-	if err := r.get(ctx, base+"/languages", &languages); err != nil {
+	if err := r.optional(ctx, "languages", "Metadata", r.get(ctx, base+"/languages", &languages)); err != nil {
 		return err
 	}
 	if err := r.p.store.SetLanguages(ctx, repoID, languages); err != nil {
@@ -185,7 +185,9 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 		return n, err
 	})
 	if err != nil && !isStatus(err, 409) {
-		return err
+		if err := r.optional(ctx, "commits", "Contents", err); err != nil {
+			return err
+		}
 	}
 	if err := r.p.store.UpsertCommits(ctx, commits); err != nil {
 		return err
@@ -210,7 +212,7 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 		}
 		return n, err
 	})
-	if err != nil {
+	if err := r.optional(ctx, "pull requests", "Pull requests", err); err != nil {
 		return err
 	}
 	if err := r.p.store.UpsertPullRequests(ctx, prs); err != nil {
@@ -235,7 +237,7 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 		}
 		return n, err
 	})
-	if err != nil {
+	if err := r.optional(ctx, "issues", "Issues", err); err != nil {
 		return err
 	}
 	if err := r.p.store.UpsertIssues(ctx, issues); err != nil {
@@ -246,7 +248,9 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 	// Latest workflow runs (enough to show status and flag failures).
 	var runs ghWorkflowRuns
 	if err := r.get(ctx, base+"/actions/runs?per_page=20", &runs); err != nil && !errors.Is(err, errNotFound) {
-		return err
+		if err := r.optional(ctx, "workflow runs", "Actions", err); err != nil {
+			return err
+		}
 	}
 	rows := make([]WorkflowRun, 0, len(runs.WorkflowRuns))
 	for _, w := range runs.WorkflowRuns {
@@ -386,6 +390,29 @@ func repositoryRow(gr ghRepo, integrationID, userID uuid.UUID, now time.Time) Re
 		OpenIssues: gr.OpenIssues, PushedAt: gr.PushedAt, GitHubCreatedAt: gr.CreatedAt,
 		GitHubUpdatedAt: gr.UpdatedAt, SyncedAt: now,
 	}
+}
+
+// isPermissionDenied is a 403 that isn't a rate limit (those become RateLimitedError): the app
+// lacks a permission, or the user didn't grant it.
+func isPermissionDenied(err error) bool { return isStatus(err, 403) }
+
+// optional lets one kind of repository data fail on a missing permission without failing the
+// whole sync: it's skipped and counted in the stats, and the user is told which permission to
+// grant (once a day).
+func (r *syncRun) optional(ctx context.Context, resource, permission string, err error) error {
+	if err == nil || !isPermissionDenied(err) {
+		return err
+	}
+	r.stats["skipped_"+resource]++
+	if r.p.notifier != nil && r.stats["skipped_"+resource] == 1 {
+		_ = r.p.notifier.Notify(ctx, notify.Notification{
+			UserID: r.sc.Integration.UserID, Kind: notify.KindIntegrationError,
+			Title: "GitHub: LifeOS can't read " + resource,
+			Body:  "Give the LifeOS GitHub App the \"" + permission + "\" (read-only) permission, then accept the new permissions on the installation. " + err.Error(),
+			Link:  "/settings/integrations", DedupeKey: "github-permission:" + resource + ":" + time.Now().UTC().Format(time.DateOnly),
+		})
+	}
+	return nil
 }
 
 func isStatus(err error, code int) bool {
