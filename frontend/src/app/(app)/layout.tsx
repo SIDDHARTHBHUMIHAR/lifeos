@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { DesktopNav, MobileNav } from "@/components/app-nav";
 import { NotificationBell } from "@/components/notification-bell";
 import { useAuth } from "@/lib/auth";
 
@@ -27,53 +28,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-200 dark:border-zinc-800">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-[var(--background)]/95 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-zinc-800">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <nav className="flex min-w-0 items-center gap-5 overflow-x-auto text-sm">
+          <div className="flex min-w-0 items-center gap-6">
             <Link href="/dashboard" className="font-semibold tracking-tight">
               LifeOS
             </Link>
-            <Link href="/assistant" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Assistant
-            </Link>
-            <Link href="/tasks" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Tasks
-            </Link>
-            <Link href="/calendar" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Calendar
-            </Link>
-            <Link href="/projects" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Projects
-            </Link>
-            <Link href="/goals" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Goals
-            </Link>
-            <Link href="/habits" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Habits
-            </Link>
-            <Link href="/finance" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Finance
-            </Link>
-            <Link href="/knowledge" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Knowledge
-            </Link>
-            <Link href="/developer" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Developer
-            </Link>
-            <Link href="/settings/profile" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              Settings
-            </Link>
-          </nav>
+            <DesktopNav />
+          </div>
           <div className="flex shrink-0 items-center gap-3 text-sm">
             <NotificationBell />
             <span className="hidden text-zinc-500 sm:inline">{user.email}</span>
-            <button onClick={onLogout} className="font-medium hover:underline">
+            <button onClick={onLogout} className="hidden font-medium hover:underline lg:inline">
               Sign out
             </button>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">{children}</main>
+      <MobileNav onLogout={onLogout} />
     </div>
   );
 }

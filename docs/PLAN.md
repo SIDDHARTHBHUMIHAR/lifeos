@@ -30,6 +30,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 22 | 2026-12-12 | Uploaded files go on local disk behind a storage interface (no MinIO/S3 for now) | Zero cost (decision 20). MinIO no longer publishes free community images. S3/R2 can be added later behind the same interface. |
 | 23 | 2026-12-12 | AI through one provider-neutral OpenAI-compatible chat-completions client; Groq free tier by default | Zero cost (decision 20). Groq, Gemini, OpenRouter and Ollama all speak this format, so switching provider is a change to `AI_BASE_URL`/`AI_MODEL`. Plain HTTP, no SDK. |
 | 24 | 2026-12-12 | The assistant reads only the modules the user allows (all by default) and every change waits for explicit approval | Data leaves the server only for a question that needs it. A misbehaving model can't change anything by itself; every tool call is recorded and approved changes go to `audit_logs`. |
+| 25 | 2026-12-13 | PWA with a hand-written service worker (no next-pwa/Workbox) | A few dozen lines we fully understand; Next's experimental `useOffline` only covers server-rendered data, and LifeOS pages fetch from the API in the browser. |
 
 ## Conventions
 
@@ -85,3 +86,9 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 
 - [x] **5a. Assistant core**: OpenAI-compatible client (retry on 5xx, 429 → Retry-After, provider errors never echo the request), 16 tools over existing services (10 reads; create task/event, complete task, add transaction, save note, log habit wait for approval), per-module permissions offered *and* enforced at call time, tool-calling loop (6 rounds, results truncated, history trimmed to whole turns), saved conversations, approval with an atomic claim (no double runs) + audit log, per-user minute/day limits, Assistant page and Settings → AI with activity log
 - [x] **5b. Reports & quick actions**: weekly report written Sunday 18:00 local (hourly job, catches up if the worker was down, skips weeks before sign-up), deterministic numbers from SQL for allowed modules only + one AI summary (numbers-only fallback when the AI is unavailable), saved as a `weekly-report` note (regenerating rewrites the same note), notification + email (new `weekly_report` kind), on-demand "this week so far" (counts toward the AI quota), per-user toggle; "Plan my day" / "Analyze my spending" on the Assistant page and dashboard (`/assistant?ask=`); `reasoning_effort=low` for gpt-oss (default effort used the whole token budget thinking and returned nothing)
+
+## Phase 6 – PWA
+
+- [x] **6a. Installable & mobile**: manifest (standalone, shortcuts incl. Plan my day), icons (any + maskable + Apple touch), theme colours per scheme, safe-area insets; phone bottom tab bar (Home, Tasks, Calendar, Assistant, More sheet) and active links on desktop; service worker (hashed build files cache-first, offline page for page loads, never touches the API); security headers. Verified: Chrome reports no installability errors, offline page shown with the web server stopped
+- [ ] **6b. Offline reading**: recent pages and data readable offline, cleared on sign-out; a network error must not sign the user out
+- [ ] **6c. Push notifications**: VAPID web push as a channel per notification kind
