@@ -19,3 +19,7 @@ updates:
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule: { interval: weekly }
+    ignore:
+      # Node majors alternate LTS / non-LTS; move between LTS releases deliberately.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
