@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys api worker web test test-integration lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps api worker web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -34,6 +34,23 @@ migrate-down: ## Roll back the last migration
 
 migration: ## Create a migration: make migration name=create_users
 	cd backend && go run ./cmd/migrate create $(name)
+
+PROD := docker compose --env-file deploy/prod/.env -f deploy/prod/compose.yml
+
+prod-init: ## Production: generate deploy/prod/.env with fresh secrets (once)
+	deploy/prod/init.sh
+
+prod-up: ## Production: build and (re)start the stack on 127.0.0.1:8088
+	$(PROD) up -d --build --remove-orphans
+
+prod-down: ## Production: stop the stack (data is kept)
+	$(PROD) down
+
+prod-logs: ## Production: tail logs
+	$(PROD) logs -f --tail=100
+
+prod-ps: ## Production: show service status
+	$(PROD) ps
 
 vapid-keys: ## Print a new Web Push (VAPID) key pair for .env
 	cd backend && go run ./cmd/vapidkeys

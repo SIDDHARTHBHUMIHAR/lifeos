@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 // The service worker fetches from the API (to save reads for offline use), so its CSP must
-// allow that origin; everything else stays same-origin.
-const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1").origin;
+// allow that origin. In production the API is same-origin ("/api/v1"), covered by 'self'.
+const apiURL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+const apiOrigin = apiURL.startsWith("/") ? "" : new URL(apiURL).origin;
 
 const nextConfig: NextConfig = {
   // Emit a self-contained server in .next/standalone for the Docker image.
@@ -24,7 +25,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self'; connect-src 'self' ${apiOrigin}` },
+          { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self'; connect-src 'self'${apiOrigin ? " " + apiOrigin : ""}` },
         ],
       },
     ];

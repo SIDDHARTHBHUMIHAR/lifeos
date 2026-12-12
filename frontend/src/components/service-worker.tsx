@@ -13,7 +13,10 @@ export function ServiceWorker() {
       return;
     }
     // The worker needs the API's address to save API reads for offline use.
-    navigator.serviceWorker.register(`/sw.js?api=${encodeURIComponent(API_URL)}`, { scope: "/", updateViaCache: "none" }).catch(() => {});
+    // API_URL may be relative ("/api/v1" behind the production proxy); the worker compares
+    // absolute URLs.
+    const api = new URL(API_URL, location.origin).href.replace(/\/$/, "");
+    navigator.serviceWorker.register(`/sw.js?api=${encodeURIComponent(api)}`, { scope: "/", updateViaCache: "none" }).catch(() => {});
   }, []);
   return null;
 }

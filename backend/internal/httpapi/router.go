@@ -57,7 +57,16 @@ func NewRouter(d Deps) *gin.Engine {
 
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
-	_ = r.SetTrustedProxies(nil) // set explicitly once a reverse proxy sits in front
+	// Only the configured reverse proxies may set the client IP (X-Forwarded-For); otherwise
+	// anyone could spoof it to dodge rate limits.
+	if len(d.Config.HTTP.TrustedProxies) > 0 {
+		if err := r.SetTrustedProxies(d.Config.HTTP.TrustedProxies); err != nil {
+			d.Log.Error("invalid TRUSTED_PROXIES; trusting none", "error", err)
+			_ = r.SetTrustedProxies(nil)
+		}
+	} else {
+		_ = r.SetTrustedProxies(nil)
+	}
 
 	r.Use(
 		middleware.RequestID(),

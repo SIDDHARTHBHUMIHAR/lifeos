@@ -98,8 +98,11 @@ type GitHubConfig struct {
 func (g GitHubConfig) Enabled() bool { return g.ClientID != "" && g.ClientSecret != "" }
 
 type HTTPConfig struct {
-	Port            int
-	AllowedOrigins  []string
+	Port           int
+	AllowedOrigins []string
+	// TrustedProxies are the CIDRs of reverse proxies whose X-Forwarded-For is believed (for
+	// client IPs in rate limits and logs). Empty: requests are taken at face value.
+	TrustedProxies  []string
 	ReadTimeout     time.Duration
 	WriteTimeout    time.Duration
 	ShutdownTimeout time.Duration
@@ -130,6 +133,7 @@ func Load() (*Config, error) {
 		HTTP: HTTPConfig{
 			Port:            getEnvInt("API_PORT", 8000),
 			AllowedOrigins:  splitCSV(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000")),
+			TrustedProxies:  splitCSV(os.Getenv("TRUSTED_PROXIES")),
 			ReadTimeout:     getEnvDuration("HTTP_READ_TIMEOUT", 15*time.Second),
 			WriteTimeout:    getEnvDuration("HTTP_WRITE_TIMEOUT", 15*time.Second),
 			ShutdownTimeout: getEnvDuration("HTTP_SHUTDOWN_TIMEOUT", 10*time.Second),
@@ -208,7 +212,38 @@ func Load() (*Config, error) {
 	if cfg.Redis.URL == "" {
 		return nil, fmt.Errorf("REDIS_URL is required")
 	}
+	if cfg.IsProduction() {
+		if err := cfg.validateProduction(); err != nil {
+			return nil, err
+		}
+	}
 	return cfg, nil
+}
+
+// devEncryptionKey is the key committed in docker-compose.yml/.env.example for development.
+const devEncryptionKey = "Z21mB/5lC1tXmCUWd04mHRcpHI/6froBV30sx03kQys="
+
+// validateProduction refuses settings that are fine on a laptop but unsafe for real data.
+func (c *Config) validateProduction() error {
+	var problems []string
+	if strings.Contains(c.EncryptionKeys, devEncryptionKey) {
+		problems = append(problems, "ENCRYPTION_KEYS uses the public development key")
+	}
+	if !c.Auth.CookieSecure {
+		problems = append(problems, "SESSION_COOKIE_SECURE must be true")
+	}
+	for _, o := range c.HTTP.AllowedOrigins {
+		if !strings.HasPrefix(o, "https://") {
+			problems = append(problems, "CORS_ALLOWED_ORIGINS must be https:// origins (got "+o+")")
+		}
+	}
+	if !strings.HasPrefix(c.FrontendURL, "https://") {
+		problems = append(problems, "FRONTEND_URL must be https://")
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("unsafe production configuration: %s", strings.Join(problems, "; "))
+	}
+	return nil
 }
 
 func (c *Config) IsProduction() bool { return c.Env == "production" }
