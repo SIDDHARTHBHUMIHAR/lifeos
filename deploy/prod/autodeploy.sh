@@ -72,9 +72,23 @@ healthy() {
   return 1
 }
 
+# Keep only the images of the running and the previous release (needed for rollback); the disk
+# on this machine is small and every deploy pulls new images.
+prune_images() {
+  local keep_a="sha-$1" keep_b="sha-${2:-none}" img tag
+  for img in lifeos-api lifeos-web; do
+    for tag in $(docker images "$registry/$img" --format '{{.Tag}}'); do
+      [[ $tag == "$keep_a" || $tag == "$keep_b" || $tag == local ]] && continue
+      docker rmi "$registry/$img:$tag" >/dev/null 2>&1 || true
+    done
+  done
+  docker image prune -f >/dev/null 2>&1 || true
+}
+
 if deploy "$target" && healthy; then
   echo "$target" > .deployed
   log "deployed ${target:0:7}"
+  prune_images "$target" "$current"
   exit 0
 fi
 
