@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, ApiRequestError } from "@/lib/api";
+import { api, ApiRequestError, isOffline } from "@/lib/api";
+import { clearOfflineData, notice } from "@/lib/offline";
 
 export type User = {
   id: string;
@@ -14,9 +15,11 @@ export type User = {
 type AuthState = {
   user: User | null;
   loading: boolean;
+  // offline: the user couldn't be loaded because there's no connection (not signed out).
+  offline: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: () => Promise<boolean>;
   refresh: () => Promise<void>;
 };
 
@@ -25,12 +28,14 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     api<User>("/users/me")
       .then(setUser)
       .catch((e) => {
-        if (!(e instanceof ApiRequestError && e.status === 401)) console.error(e);
+        if (isOffline(e)) setOffline(true);
+        else if (!(e instanceof ApiRequestError && e.status === 401)) console.error(e);
         setUser(null);
       })
       .finally(() => setLoading(false));
@@ -38,6 +43,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     await api<User>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    await clearOfflineData(); // never show a previous user's saved data
+    setOffline(false);
     // Login returns the bare user; refetch to include the profile.
     setUser(await api<User>("/users/me"));
   }, []);
@@ -47,19 +54,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       body: JSON.stringify({ email, password, display_name: displayName }),
     });
+    await clearOfflineData();
+    setOffline(false);
     setUser(await api<User>("/users/me"));
   }, []);
 
+  // logout returns false when it couldn't reach the server: the session is still active, so
+  // nothing is cleared and the user is told to try again online.
   const logout = useCallback(async () => {
-    await api<void>("/auth/logout", { method: "POST" });
+    try {
+      await api<void>("/auth/logout", { method: "POST" });
+    } catch (e) {
+      if (isOffline(e)) {
+        notice("You're offline. Sign out once you're back online.");
+        return false;
+      }
+      throw e;
+    }
+    await clearOfflineData();
     setUser(null);
+    return true;
   }, []);
 
   const refresh = useCallback(async () => {
     setUser(await api<User>("/users/me"));
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, register, logout, refresh }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, offline, login, register, logout, refresh }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

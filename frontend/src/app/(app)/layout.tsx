@@ -5,25 +5,38 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { DesktopNav, MobileNav } from "@/components/app-nav";
 import { NotificationBell } from "@/components/notification-bell";
+import { OfflineBanner } from "@/components/offline-banner";
 import { useAuth } from "@/lib/auth";
 
 // Everything under (app) requires a signed-in user. The API enforces this too; the guard
 // here only decides what to render.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, offline, logout } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
+    // Offline with nothing saved isn't "signed out": don't bounce to the login page.
+    if (!loading && !user && !offline) router.replace("/login");
+  }, [loading, user, offline, router]);
+
+  if (!loading && !user && offline) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center">
+        <h1 className="text-xl font-semibold tracking-tight">You&apos;re offline</h1>
+        <p className="max-w-sm text-sm text-zinc-500">LifeOS can&apos;t reach the server, and this device has no saved copy yet. Try again when you&apos;re connected.</p>
+        <button onClick={() => location.reload()} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   if (loading || !user) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-zinc-500">Loading…</div>;
   }
 
   async function onLogout() {
-    await logout();
-    router.replace("/login");
+    if (await logout()) router.replace("/login");
   }
 
   return (
@@ -45,6 +58,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      <OfflineBanner />
       <main className="mx-auto max-w-6xl px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">{children}</main>
       <MobileNav onLogout={onLogout} />
     </div>
