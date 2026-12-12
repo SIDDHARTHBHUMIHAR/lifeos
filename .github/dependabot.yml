@@ -15,6 +15,9 @@ updates:
       # eslint-config-next 16 supports TypeScript < 6.1; revisit when it allows 7.
       - dependency-name: typescript
         versions: [">=7"]
+      # Type definitions follow the Node runtime major (frontend/.nvmrc).
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
