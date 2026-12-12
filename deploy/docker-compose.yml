@@ -61,6 +61,12 @@ services:
       SMTP_PORT: "1025"
       SMTP_TLS: none
       ENCRYPTION_KEYS: dev:Z21mB/5lC1tXmCUWd04mHRcpHI/6froBV30sx03kQys= # dev only
+      # AI assistant: read from the repo-root .env (deploy/.env links to it). Empty key = off.
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.groq.com/openai/v1}
+      AI_MODEL: ${AI_MODEL:-openai/gpt-oss-120b}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MESSAGES_PER_MINUTE: ${AI_MESSAGES_PER_MINUTE:-4}
+      AI_MESSAGES_PER_DAY: ${AI_MESSAGES_PER_DAY:-150}
     volumes:
       - uploads:/data/uploads
     ports:

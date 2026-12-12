@@ -33,6 +33,9 @@ type Config struct {
 	Timeout     time.Duration
 	MaxTokens   int
 	Temperature float64
+	// MaxRateWait is how long Chat may wait out a 429 before giving up. Free tiers limit tokens
+	// per minute and usually ask for a pause of a few seconds.
+	MaxRateWait time.Duration
 }
 
 func (c Config) Enabled() bool { return c.BaseURL != "" && c.Model != "" }
@@ -85,7 +88,10 @@ func New(cfg Config) *Client {
 		cfg.Timeout = 60 * time.Second
 	}
 	if cfg.MaxTokens == 0 {
-		cfg.MaxTokens = 2048
+		cfg.MaxTokens = 700 // free tiers count the reserve against tokens-per-minute; replies use ~50-500
+	}
+	if cfg.MaxRateWait == 0 {
+		cfg.MaxRateWait = 20 * time.Second
 	}
 	return &Client{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}}
 }
@@ -118,14 +124,35 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (*R
 		return nil, err
 	}
 	var resp *Response
-	for attempt := 0; attempt < 2; attempt++ {
+	unavailable, waited := 0, time.Duration(0)
+	for {
 		resp, err = c.do(ctx, payload)
-		if err == nil || !errors.Is(err, ErrUnavailable) || ctx.Err() != nil {
-			break
+		var rl *RateLimitedError
+		var pause time.Duration
+		switch {
+		case err == nil:
+			return resp, nil
+		case errors.As(err, &rl):
+			pause = rl.RetryAfter
+			if pause <= 0 {
+				pause = 5 * time.Second
+			}
+			if waited+pause > c.cfg.MaxRateWait {
+				return nil, err
+			}
+			waited += pause
+		case errors.Is(err, ErrUnavailable) && unavailable == 0:
+			unavailable++
+			pause = time.Second
+		default:
+			return nil, err
 		}
-		time.Sleep(time.Second)
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(pause):
+		}
 	}
-	return resp, err
 }
 
 func (c *Client) do(ctx context.Context, payload []byte) (*Response, error) {
@@ -146,8 +173,8 @@ func (c *Client) do(ctx context.Context, payload []byte) (*Response, error) {
 
 	switch {
 	case res.StatusCode == http.StatusTooManyRequests:
-		secs, _ := strconv.Atoi(res.Header.Get("Retry-After"))
-		return nil, &RateLimitedError{RetryAfter: time.Duration(secs) * time.Second}
+		secs, _ := strconv.ParseFloat(res.Header.Get("Retry-After"), 64)
+		return nil, &RateLimitedError{RetryAfter: time.Duration(secs * float64(time.Second))}
 	case res.StatusCode >= 500:
 		return nil, fmt.Errorf("%w: status %d", ErrUnavailable, res.StatusCode)
 	case res.StatusCode >= 400:

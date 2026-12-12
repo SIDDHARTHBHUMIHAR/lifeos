@@ -48,7 +48,7 @@ func (f *fakeLLM) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if f.status != 0 {
-		w.Header().Set("Retry-After", "7")
+		w.Header().Set("Retry-After", "30") // longer than the client will wait
 		w.WriteHeader(f.status)
 		return
 	}

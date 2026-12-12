@@ -169,7 +169,7 @@ func Load() (*Config, error) {
 		BaseURL:        strings.TrimRight(getEnv("AI_BASE_URL", "https://api.groq.com/openai/v1"), "/"),
 		APIKey:         os.Getenv("AI_API_KEY"),
 		Model:          getEnv("AI_MODEL", "openai/gpt-oss-120b"),
-		MessagesPerMin: getEnvInt("AI_MESSAGES_PER_MINUTE", 10),
+		MessagesPerMin: getEnvInt("AI_MESSAGES_PER_MINUTE", 4),
 		MessagesPerDay: getEnvInt("AI_MESSAGES_PER_DAY", 150),
 	}
 	cfg.LeetCode = LeetCodeConfig{

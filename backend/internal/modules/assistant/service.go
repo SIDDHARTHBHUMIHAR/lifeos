@@ -309,6 +309,7 @@ func (s *Service) Send(ctx context.Context, userID, convID uuid.UUID, text strin
 		if err != nil {
 			return res, err
 		}
+		s.log.Info("ai round", "round", round, "prompt_tokens", resp.Usage.PromptTokens, "completion_tokens", resp.Usage.CompletionTokens, "tool_calls", len(resp.Message.ToolCalls))
 		reply := resp.Message
 		if len(reply.ToolCalls) == 0 {
 			content := strings.TrimSpace(reply.Content)
@@ -388,7 +389,7 @@ func (s *Service) runTool(ctx context.Context, env *ToolEnv, settings *Settings,
 		out, _ := json.Marshal(map[string]any{
 			"status":  "waiting_for_user_approval",
 			"action":  exec.Summary,
-			"message": "Not done yet. The user sees an Approve button. Tell them what you prepared; do not claim it is done.",
+			"message": "Not done yet; the user sees an Approve button. Tell them in one sentence, quoting the action text above exactly (do not restate dates in your own words), and do not claim it is done.",
 		})
 		return string(out), exec
 	}

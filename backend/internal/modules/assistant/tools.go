@@ -736,9 +736,9 @@ func BuildTools(s Services) []Tool {
 				s += " “" + a.Name + "”"
 			}
 			if a.Date != "" {
-				s += " for " + a.Date
+				return s + " for " + a.Date
 			}
-			return s
+			return s + " for today"
 		},
 		Run: func(ctx context.Context, env *ToolEnv, raw json.RawMessage) (any, error) {
 			a, err := decode[struct {

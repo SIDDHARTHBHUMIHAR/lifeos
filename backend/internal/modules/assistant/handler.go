@@ -91,6 +91,9 @@ func (h *Handler) Send(c *gin.Context) {
 	if !ok || !request.BindJSON(c, &body) {
 		return
 	}
+	// A turn can outlast the server's write timeout: several model rounds, each possibly waiting
+	// out a free-tier rate limit. Extend the deadline for this route only.
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(2 * time.Minute))
 	res, err := h.svc.Send(c.Request.Context(), authctx.UserID(c), id, body.Content)
 	reply(c, res, err)
 }
