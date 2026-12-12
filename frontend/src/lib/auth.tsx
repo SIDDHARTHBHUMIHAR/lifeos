@@ -55,6 +55,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       body: JSON.stringify({ email, password, display_name: displayName }),
     });
+    // New accounts start in UTC; use the browser's timezone so "today", reminders and the
+    // weekly report match the user's day. Best effort: it can be changed in Settings → Profile.
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && tz !== "UTC") {
+      await api("/users/me", { method: "PATCH", body: JSON.stringify({ timezone: tz }) }).catch(() => {});
+    }
     await clearOfflineData();
     setOffline(false);
     setUser(await api<User>("/users/me"));
