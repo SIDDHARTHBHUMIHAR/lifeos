@@ -1,0 +1,182 @@
+// Package llm talks to any chat-completions API that follows the OpenAI wire format (Groq,
+// Gemini's OpenAI endpoint, OpenRouter, Ollama, ...). LifeOS uses only plain HTTP, so changing
+// provider is a configuration change (decision 23).
+package llm
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var (
+	ErrNotConfigured = errors.New("llm: no AI provider is configured")
+	ErrUnavailable   = errors.New("llm: provider unavailable")
+)
+
+// RateLimitedError is returned on HTTP 429; RetryAfter is 0 when the provider didn't say.
+type RateLimitedError struct{ RetryAfter time.Duration }
+
+func (e *RateLimitedError) Error() string { return "llm: provider rate limit reached" }
+
+type Config struct {
+	BaseURL     string // e.g. https://api.groq.com/openai/v1
+	APIKey      string
+	Model       string
+	Timeout     time.Duration
+	MaxTokens   int
+	Temperature float64
+}
+
+func (c Config) Enabled() bool { return c.BaseURL != "" && c.Model != "" }
+
+type Message struct {
+	Role       string     `json:"role"` // system | user | assistant | tool
+	Content    string     `json:"content"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+}
+
+type ToolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"` // "function"
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"` // JSON text, as produced by the model
+	} `json:"function"`
+}
+
+type Tool struct {
+	Type     string       `json:"type"` // "function"
+	Function ToolFunction `json:"function"`
+}
+
+type ToolFunction struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Parameters  map[string]any `json:"parameters"`
+}
+
+type Usage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+}
+
+type Response struct {
+	Message      Message
+	FinishReason string
+	Usage        Usage
+}
+
+type Client struct {
+	cfg  Config
+	http *http.Client
+}
+
+func New(cfg Config) *Client {
+	if cfg.Timeout == 0 {
+		cfg.Timeout = 60 * time.Second
+	}
+	if cfg.MaxTokens == 0 {
+		cfg.MaxTokens = 2048
+	}
+	return &Client{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}}
+}
+
+func (c *Client) Enabled() bool { return c != nil && c.cfg.Enabled() }
+func (c *Client) Model() string {
+	if c == nil {
+		return ""
+	}
+	return c.cfg.Model
+}
+
+// Chat sends one chat-completions request. A transient failure (network, 5xx) is retried once.
+func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (*Response, error) {
+	if !c.Enabled() {
+		return nil, ErrNotConfigured
+	}
+	body := map[string]any{
+		"model":       c.cfg.Model,
+		"messages":    messages,
+		"max_tokens":  c.cfg.MaxTokens,
+		"temperature": c.cfg.Temperature,
+	}
+	if len(tools) > 0 {
+		body["tools"] = tools
+		body["tool_choice"] = "auto"
+	}
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	var resp *Response
+	for attempt := 0; attempt < 2; attempt++ {
+		resp, err = c.do(ctx, payload)
+		if err == nil || !errors.Is(err, ErrUnavailable) || ctx.Err() != nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	return resp, err
+}
+
+func (c *Client) do(ctx context.Context, payload []byte) (*Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.cfg.BaseURL, "/")+"/chat/completions", bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if c.cfg.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+c.cfg.APIKey)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+
+	switch {
+	case res.StatusCode == http.StatusTooManyRequests:
+		secs, _ := strconv.Atoi(res.Header.Get("Retry-After"))
+		return nil, &RateLimitedError{RetryAfter: time.Duration(secs) * time.Second}
+	case res.StatusCode >= 500:
+		return nil, fmt.Errorf("%w: status %d", ErrUnavailable, res.StatusCode)
+	case res.StatusCode >= 400:
+		// Never log or return the request body (it holds user data); the provider's message is enough.
+		var e struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(raw, &e)
+		return nil, fmt.Errorf("llm: provider rejected the request (status %d): %s", res.StatusCode, truncate(e.Error.Message, 300))
+	}
+
+	var out struct {
+		Choices []struct {
+			Message      Message `json:"message"`
+			FinishReason string  `json:"finish_reason"`
+		} `json:"choices"`
+		Usage Usage `json:"usage"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil || len(out.Choices) == 0 {
+		return nil, fmt.Errorf("%w: malformed response", ErrUnavailable)
+	}
+	return &Response{Message: out.Choices[0].Message, FinishReason: out.Choices[0].FinishReason, Usage: out.Usage}, nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}

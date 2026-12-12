@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -336,4 +337,22 @@ func formatAmount(minor int64, currency string) string {
 		div *= 10
 	}
 	return fmt.Sprintf("%d.%0*d %s", minor/div, exp, minor%div, currency)
+}
+
+// ToMinor converts an amount in major units (e.g. 450.5 rupees) to minor units for currency.
+func ToMinor(amount float64, currency string) int64 {
+	exp, ok := minorExponent[currency]
+	if !ok {
+		exp = 2
+	}
+	return int64(math.Round(amount * math.Pow10(exp)))
+}
+
+// FromMinor is the inverse of ToMinor, for display to the assistant.
+func FromMinor(minor int64, currency string) float64 {
+	exp, ok := minorExponent[currency]
+	if !ok {
+		exp = 2
+	}
+	return float64(minor) / math.Pow10(exp)
 }

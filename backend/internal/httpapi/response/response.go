@@ -27,7 +27,7 @@ type errorEnvelope struct {
 type Meta struct {
 	Page       int   `json:"page,omitempty"`
 	PageSize   int   `json:"page_size,omitempty"`
-	TotalCount int64 `json:"total_count,omitempty"`
+	TotalCount int64 `json:"total_count"`
 }
 
 type dataEnvelope struct {

@@ -12,6 +12,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/httpapi/middleware"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
 	"github.com/siddharth/lifeos/backend/internal/modules/analytics"
+	"github.com/siddharth/lifeos/backend/internal/modules/assistant"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/calendar"
 	"github.com/siddharth/lifeos/backend/internal/modules/finance"
@@ -26,6 +27,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/tasks"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
+	"github.com/siddharth/lifeos/backend/internal/platform/llm"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
 	"github.com/siddharth/lifeos/backend/internal/platform/storage"
@@ -40,6 +42,8 @@ type Deps struct {
 	Keyring   *encryption.Keyring
 	Queue     integrations.Enqueuer
 	Providers []integrations.Provider
+	// LLM is optional; built from Config.AI when nil (tests inject a client for a fake server).
+	LLM *llm.Client
 	// Storage is optional; a local store at Config.Storage.Dir is used when nil.
 	Storage storage.Store
 	// Notifications is optional; one is built from Config.SMTP when nil.
@@ -89,7 +93,8 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	integrationsSvc.SetNotifier(notificationsSvc)
 	notifications.NewHandler(notificationsSvc, limiter).RegisterRoutes(v1, requireAuth)
-	finance.NewHandler(finance.NewService(d.DB, notificationsSvc)).RegisterRoutes(v1, requireAuth)
+	financeSvc := finance.NewService(d.DB, notificationsSvc)
+	finance.NewHandler(financeSvc).RegisterRoutes(v1, requireAuth)
 	knowledgeSvc := knowledge.NewService(d.DB)
 	store := d.Storage
 	if store == nil {
@@ -110,12 +115,16 @@ func NewRouter(d Deps) *gin.Engine {
 	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)
 
-	analytics.NewHandler(analytics.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
+	analyticsSvc := analytics.NewService(d.DB)
+	analytics.NewHandler(analyticsSvc).RegisterRoutes(v1, requireAuth)
 	tasksSvc := tasks.NewService(tasks.NewStore(d.DB))
 	tasks.NewHandler(tasksSvc).RegisterRoutes(v1, requireAuth)
-	calendar.NewHandler(calendar.NewService(d.DB, tasksSvc)).RegisterRoutes(v1, requireAuth)
-	goals.NewHandler(goals.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
-	habits.NewHandler(habits.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
+	calendarSvc := calendar.NewService(d.DB, tasksSvc)
+	calendar.NewHandler(calendarSvc).RegisterRoutes(v1, requireAuth)
+	goalsSvc := goals.NewService(d.DB)
+	goals.NewHandler(goalsSvc).RegisterRoutes(v1, requireAuth)
+	habitsSvc := habits.NewService(d.DB)
+	habits.NewHandler(habitsSvc).RegisterRoutes(v1, requireAuth)
 
 	// Which sign-in methods the login page should offer.
 	v1.GET("/auth/providers", func(c *gin.Context) {
@@ -127,6 +136,18 @@ func NewRouter(d Deps) *gin.Engine {
 	} else {
 		github.RegisterDisabledRoutes(v1, d.Config)
 	}
+
+	// The assistant goes last: its tools call into every other module.
+	aiTools := assistant.BuildTools(assistant.Services{
+		DB: d.DB, Tasks: tasksSvc, Calendar: calendarSvc, Goals: goalsSvc, Habits: habitsSvc, Analytics: analyticsSvc,
+		GitHub: github.NewStore(d.DB), LeetCode: leetcodeSvc, Finance: financeSvc, Knowledge: knowledgeSvc,
+	})
+	aiClient := d.LLM
+	if aiClient == nil && d.Config.AI.Enabled() {
+		aiClient = llm.New(llm.Config{BaseURL: d.Config.AI.BaseURL, APIKey: d.Config.AI.APIKey, Model: d.Config.AI.Model, Temperature: 0.2})
+	}
+	assistant.NewHandler(assistant.NewService(d.DB, aiClient, aiTools, limiter,
+		assistant.Limits{PerMinute: d.Config.AI.MessagesPerMin, PerDay: d.Config.AI.MessagesPerDay}, d.Log)).RegisterRoutes(v1, requireAuth)
 
 	return r
 }

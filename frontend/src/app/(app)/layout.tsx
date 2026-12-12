@@ -33,6 +33,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Link href="/dashboard" className="font-semibold tracking-tight">
               LifeOS
             </Link>
+            <Link href="/assistant" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+              Assistant
+            </Link>
             <Link href="/tasks" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
               Tasks
             </Link>

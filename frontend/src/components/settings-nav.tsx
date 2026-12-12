@@ -7,6 +7,7 @@ const tabs = [
   { href: "/settings/profile", label: "Profile" },
   { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/notifications", label: "Notifications" },
+  { href: "/settings/ai", label: "AI" },
 ];
 
 export function SettingsNav() {

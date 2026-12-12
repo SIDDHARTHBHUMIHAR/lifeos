@@ -28,6 +28,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 20 | 2026-12-12 | **Zero running cost** is a project constraint: prefer free, self-hostable components and flag anything paid | The owner's requirement. Shapes choices for storage, AI (Phase 5) and hosting (Phase 7). |
 | 21 | 2026-12-12 | One currency per user (profile, default INR); amounts are int64 minor units | Exact arithmetic with no float rounding. Multi-currency can be added later without breaking data. |
 | 22 | 2026-12-12 | Uploaded files go on local disk behind a storage interface (no MinIO/S3 for now) | Zero cost (decision 20). MinIO no longer publishes free community images. S3/R2 can be added later behind the same interface. |
+| 23 | 2026-12-12 | AI through one provider-neutral OpenAI-compatible chat-completions client; Groq free tier by default | Zero cost (decision 20). Groq, Gemini, OpenRouter and Ollama all speak this format, so switching provider is a change to `AI_BASE_URL`/`AI_MODEL`. Plain HTTP, no SDK. |
+| 24 | 2026-12-12 | The assistant reads only the modules the user allows (all by default) and every change waits for explicit approval | Data leaves the server only for a question that needs it. A misbehaving model can't change anything by itself; every tool call is recorded and approved changes go to `audit_logs`. |
 
 ## Conventions
 
@@ -78,3 +80,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **4d. Knowledge hub**: Markdown notes (pin, tags, title from first line, safe rendering via react-markdown, no raw HTML), bookmarks (http(s) only, read/unread, no server-side fetch to avoid SSRF), learning resources (book/course/article/video/podcast, want → in progress → done with auto dates from progress, ratings), unified full-text search (generated tsvectors, prefix tsquery from sanitized tokens, ranked, highlighted snippets HTML-escaped server-side)
 - [x] **4e. Documents**: local-disk storage behind a `storage.Store` interface (server-generated keys, atomic writes, 0600 files), streamed multipart uploads, type sniffed from bytes (PDF / PNG / JPEG / WebP / text; markup refused), 20 MB per file + per-user quota, downloads with sandbox CSP + nosniff + range support (verified inline in Chrome's PDF viewer), attach to notes, included in search; Docker volume `uploads`
 - [ ] Account deletion must also remove stored files (when account deletion lands)
+
+## Phase 5 – AI Assistant
+
+- [x] **5a. Assistant core**: OpenAI-compatible client (retry on 5xx, 429 → Retry-After, provider errors never echo the request), 16 tools over existing services (10 reads; create task/event, complete task, add transaction, save note, log habit wait for approval), per-module permissions offered *and* enforced at call time, tool-calling loop (6 rounds, results truncated, history trimmed to whole turns), saved conversations, approval with an atomic claim (no double runs) + audit log, per-user minute/day limits, Assistant page and Settings → AI with activity log
+- [ ] **5b. Reports & quick actions**: weekly report job (stats + one LLM call) saved as a note with notification/email, on-demand; "Plan my day", "Analyze my spending"

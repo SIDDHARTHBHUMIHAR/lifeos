@@ -31,6 +31,21 @@ type Config struct {
 	LeetCode    LeetCodeConfig
 	SMTP        SMTPConfig
 	Storage     StorageConfig
+	AI          AIConfig
+}
+
+// AIConfig selects an OpenAI-compatible chat-completions provider (decision 23). Groq's free
+// tier by default; leave AI_API_KEY empty to disable the assistant.
+type AIConfig struct {
+	BaseURL        string
+	APIKey         string
+	Model          string
+	MessagesPerMin int
+	MessagesPerDay int
+}
+
+func (a AIConfig) Enabled() bool {
+	return a.BaseURL != "" && a.Model != "" && (a.APIKey != "" || strings.Contains(a.BaseURL, "localhost"))
 }
 
 // StorageConfig controls uploaded documents (local disk, decision 22).
@@ -149,6 +164,13 @@ func Load() (*Config, error) {
 		Dir:         getEnv("STORAGE_DIR", "./data/uploads"),
 		MaxFileMB:   getEnvInt("STORAGE_MAX_FILE_MB", 20),
 		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
+	}
+	cfg.AI = AIConfig{
+		BaseURL:        strings.TrimRight(getEnv("AI_BASE_URL", "https://api.groq.com/openai/v1"), "/"),
+		APIKey:         os.Getenv("AI_API_KEY"),
+		Model:          getEnv("AI_MODEL", "openai/gpt-oss-120b"),
+		MessagesPerMin: getEnvInt("AI_MESSAGES_PER_MINUTE", 10),
+		MessagesPerDay: getEnvInt("AI_MESSAGES_PER_DAY", 150),
 	}
 	cfg.LeetCode = LeetCodeConfig{
 		SyncEnabled: getEnvBool("LEETCODE_SYNC_ENABLED", true),
