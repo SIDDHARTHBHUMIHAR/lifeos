@@ -1,0 +1,36 @@
+# LifeOS – Working Plan
+
+Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisions and the current phase.
+
+## Decisions (ADR log)
+
+| # | Date | Decision | Why |
+|---|------|----------|-----|
+| 1 | 2026-12-12 | Single monorepo: `backend/`, `frontend/`, `deploy/`, `docs/` | One developer; atomic changes across API + UI; one CI pipeline. |
+| 2 | 2026-12-12 | Server-side sessions (opaque token in `HttpOnly` cookie, session row in Postgres, cached in Redis) instead of JWT | Instant revocation, "log out all devices", matches the SOP's `sessions` table. |
+| 3 | 2026-12-12 | Email + password login first. "Sign in with GitHub" arrives with the GitHub integration in Phase 2 | Keeps Phase 1 small. The GitHub OAuth app is needed in Phase 2 anyway. |
+| 4 | 2026-12-12 | SQL migrations with goose (embedded). GORM is used for queries only, never `AutoMigrate` | Reviewable, reversible schema changes. |
+| 5 | 2026-12-12 | Go 1.22 (the installed toolchain). Dependencies pinned to versions that support it | Upgrade to a current Go release later as its own change. |
+| 6 | 2026-12-12 | Local ports: API 8000, Postgres 5433, Redis 6379, web 3000 | 8080 (Jenkins) and 5432 (host Postgres) are already in use. |
+
+## Conventions
+
+- API prefix `/api/v1`. Success: `{"data": ..., "meta": {...}}`. Error: `{"error": {"code", "message", "details"}, "request_id"}`.
+- Every request carries `X-Request-ID`. Logs are structured (slog) and never contain bodies, tokens or PII.
+- Backend modules live in `backend/internal/modules/<name>/` with `handler.go`, `service.go`, `repository.go`, `model.go` and tests.
+- Every user-owned table has `user_id` and every repository query is scoped by it.
+- Timestamps are `timestamptz` in UTC. IDs are UUIDs.
+
+## Phase 1 – Platform Foundation
+
+- [x] Monorepo, Makefile, `.env.example`
+- [x] Go API skeleton: config, structured logging, request IDs, recovery, CORS, standard responses
+- [x] Health endpoints `/api/v1/health/live` and `/health/ready`
+- [x] Migrations tooling (goose) + base migration
+- [x] Docker Compose: Postgres, Redis, migrate, api
+- [x] Next.js frontend scaffold
+- [ ] Auth: register, login, logout, current user, sessions, password hashing (argon2id), rate limiting on auth routes
+- [ ] Users: profile read/update
+- [ ] Frontend: login/register pages, authenticated layout, initial dashboard shell
+- [ ] Frontend container in Compose
+- [ ] CI: GitHub Actions running vet, tests, lint and build

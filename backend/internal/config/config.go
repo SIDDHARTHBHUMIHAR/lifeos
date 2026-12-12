@@ -1,0 +1,102 @@
+// Package config loads application configuration from environment variables.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Env      string // development | staging | production
+	LogLevel string
+
+	HTTP     HTTPConfig
+	Database DatabaseConfig
+	Redis    RedisConfig
+}
+
+type HTTPConfig struct {
+	Port            int
+	AllowedOrigins  []string
+	ReadTimeout     time.Duration
+	WriteTimeout    time.Duration
+	ShutdownTimeout time.Duration
+}
+
+type DatabaseConfig struct {
+	URL             string
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxLifetime time.Duration
+}
+
+type RedisConfig struct {
+	URL string
+}
+
+func Load() (*Config, error) {
+	cfg := &Config{
+		Env:      getEnv("APP_ENV", "development"),
+		LogLevel: getEnv("LOG_LEVEL", "info"),
+		HTTP: HTTPConfig{
+			Port:            getEnvInt("API_PORT", 8000),
+			AllowedOrigins:  splitCSV(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000")),
+			ReadTimeout:     getEnvDuration("HTTP_READ_TIMEOUT", 15*time.Second),
+			WriteTimeout:    getEnvDuration("HTTP_WRITE_TIMEOUT", 15*time.Second),
+			ShutdownTimeout: getEnvDuration("HTTP_SHUTDOWN_TIMEOUT", 10*time.Second),
+		},
+		Database: DatabaseConfig{
+			URL:             os.Getenv("DATABASE_URL"),
+			MaxOpenConns:    getEnvInt("DB_MAX_OPEN_CONNS", 20),
+			MaxIdleConns:    getEnvInt("DB_MAX_IDLE_CONNS", 5),
+			ConnMaxLifetime: getEnvDuration("DB_CONN_MAX_LIFETIME", 30*time.Minute),
+		},
+		Redis: RedisConfig{
+			URL: os.Getenv("REDIS_URL"),
+		},
+	}
+
+	if cfg.Database.URL == "" {
+		return nil, fmt.Errorf("DATABASE_URL is required")
+	}
+	if cfg.Redis.URL == "" {
+		return nil, fmt.Errorf("REDIS_URL is required")
+	}
+	return cfg, nil
+}
+
+func (c *Config) IsProduction() bool { return c.Env == "production" }
+
+func getEnv(key, fallback string) string {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v
+	}
+	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return v
+	}
+	return fallback
+}
+
+func getEnvDuration(key string, fallback time.Duration) time.Duration {
+	if v, err := time.ParseDuration(os.Getenv(key)); err == nil {
+		return v
+	}
+	return fallback
+}
+
+func splitCSV(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
