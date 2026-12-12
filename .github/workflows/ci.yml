@@ -115,7 +115,9 @@ jobs:
 
   images:
     name: Docker images
-    needs: [backend, frontend]
+    # Images are only published when every check passed: the deployer treats "image exists" as
+    # "this commit is safe to deploy".
+    needs: [backend, frontend, backend-vulns, deploy-config]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -147,5 +149,7 @@ jobs:
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The web image is the production build: the API is same-origin behind Caddy.
+          build-args: ${{ matrix.component == 'frontend' && 'NEXT_PUBLIC_API_URL=/api/v1' || '' }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}

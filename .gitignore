@@ -24,3 +24,8 @@ next-env.d.ts
 backend/data/
 data/
 deploy/prod/backups/
+deploy/prod/.deploy-token
+deploy/prod/.deployed
+deploy/prod/.failed
+deploy/prod/.autodeploy.lock
+deploy/prod/deploy.log

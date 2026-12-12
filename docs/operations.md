@@ -1,7 +1,10 @@
 # LifeOS operations runbook
 
-Production runs on this PC as the `lifeos-prod` Docker Compose project (`deploy/prod/`), with
-Caddy on `127.0.0.1:8088` and Tailscale providing HTTPS (decision 26). Everything here is free.
+Production runs on this PC as the `lifeos-prod` Docker Compose project from its own checkout,
+**`~/lifeos-prod`** (separate from the development working tree), with Caddy on `127.0.0.1:8088`
+and Tailscale providing HTTPS (decision 26). New commits on `main` deploy themselves once CI is
+green (decision 27). Everything here is free. The `make prod-*` commands below work from the
+development checkout and act on `~/lifeos-prod`.
 
 ```
 phone / laptop ──HTTPS──▶ Tailscale (yourpc.tailnet.ts.net) ──▶ Caddy :8088 ─┬─ /api/* ▶ api
@@ -15,7 +18,7 @@ postgres · redis · worker · backup (nightly) · [prometheus · grafana: optio
    - `curl -fsSL https://tailscale.com/install.sh | sh` then `sudo tailscale up`, and log in.
    - In <https://login.tailscale.com/admin/dns>: enable **MagicDNS** and **HTTPS Certificates**.
    - Install the Tailscale app on your phone and sign in with the same account.
-2. **Secrets**: `make prod-init` writes `deploy/prod/.env` with generated passwords and keys,
+2. **Secrets**: `make prod-init` writes `~/lifeos-prod/deploy/prod/.env` with generated passwords and keys,
    reusing the AI key from the dev `.env`. It never overwrites an existing file.
    Set `PUBLIC_URL` to `https://<this machine's MagicDNS name>`. The name is on the **Machines**
    page of the Tailscale admin console, e.g. `https://yourpc.tail1234.ts.net`. If Tailscale was
@@ -30,13 +33,37 @@ postgres · redis · worker · backup (nightly) · [prometheus · grafana: optio
 The stack restarts by itself after a reboot: Docker starts at boot and every service uses
 `restart: unless-stopped`.
 
+## Deployments (automatic)
+
+Push to `main` → CI runs every check → only then it publishes `lifeos-api` and `lifeos-web` images
+tagged `sha-<commit>` → within 5 minutes cron on this PC runs `~/lifeos-prod/deploy/prod/autodeploy.sh`:
+it checks out that commit in `~/lifeos-prod`, pulls exactly those images, restarts the stack and
+waits for the health check. If it isn't healthy it **rolls back** to the previous release and
+won't retry that commit (a newer commit will be tried).
+
+- What's deployed: `cat ~/lifeos-prod/deploy/prod/.deployed`; history: `~/lifeos-prod/deploy/prod/deploy.log`.
+- Deploy now instead of waiting: `make prod-deploy`.
+- Pause deploys: comment out the line in `crontab -e`.
+- Database migrations run forward only, so keep them backward compatible for one release
+  (add columns/tables first, remove old ones in a later release); a rollback only swaps the app.
+
+One-time setup (already done on this PC):
+
+1. A **fine-grained token** (GitHub → Settings → Developer settings → Fine-grained tokens):
+   repository access *only* `lifeos`; permissions *Contents: read* and *Actions: read*. Save it
+   to `~/lifeos-prod/deploy/prod/.deploy-token` (mode 600).
+2. A **classic token** with only `read:packages`, then `docker login ghcr.io -u <github user>`
+   with it as the password (the registry doesn't accept fine-grained tokens).
+3. Cron: `*/5 * * * * ~/lifeos-prod/deploy/prod/autodeploy.sh >> ~/lifeos-prod/deploy/prod/deploy.log 2>&1`.
+
 ## Everyday commands
 
 | Task | Command |
 | --- | --- |
 | Status | `make prod-ps` |
 | Logs (all / one service) | `make prod-logs` · `docker compose --env-file deploy/prod/.env -f deploy/prod/compose.yml logs -f api` |
-| Update to the latest code | `git pull && make prod-up` (migrations run automatically before the API starts) |
+| Update to the latest code | automatic (see Deployments); `make prod-deploy` to do it now |
+| Build locally instead of using CI images | `make prod-up` (builds the commit checked out in `~/lifeos-prod`) |
 | Stop / start | `make prod-down` · `make prod-up` (data is kept in Docker volumes) |
 | Health | `curl -s localhost:8088/api/v1/health/ready` |
 
@@ -45,37 +72,37 @@ RAM is tight on this machine (~7 GB). Stop the development stack while productio
 
 ## Backups
 
-- They run every night at **02:30** (`TZ` in `deploy/prod/.env`, default Asia/Kolkata) into
-  `deploy/prod/backups/`:
+- They run every night at **02:30** (`TZ` in `~/lifeos-prod/deploy/prod/.env`, default Asia/Kolkata) into
+  `~/lifeos-prod/deploy/prod/backups/`:
   - `db/lifeos-YYYY-MM-DD.dump`: the last 7 days plus 4 Sundays are kept.
   - `uploads/`: uploaded documents. New files are added; nothing is ever deleted here.
 - Back up now: `make prod-backup`.
 - The `backup` service turns **unhealthy** after 26 hours without a good backup. Check it with
   `make prod-ps`.
 - **Keep a copy off this machine.** A dead disk takes the backups with it. Copy
-  `deploy/prod/backups/` **and** `deploy/prod/.env` somewhere else regularly (a USB drive, or a
+  `~/lifeos-prod/deploy/prod/backups/` **and** `~/lifeos-prod/deploy/prod/.env` somewhere else regularly (a USB drive, or a
   free cloud drive). Without `ENCRYPTION_KEYS` from `.env`, connected integrations (GitHub)
   can't be decrypted after a restore; everything else still restores.
 
 ### Restore
 
 ```
-make prod-restore file=deploy/prod/backups/db/lifeos-2026-12-13.dump
+make prod-restore file=~/lifeos-prod/deploy/prod/backups/db/lifeos-2026-12-13.dump
 ```
 
 This asks for confirmation. Then it stops the API and worker, replaces the database in one
 transaction, copies back any uploaded files that are missing, and starts them again. Sign-in
 sessions from the backup are restored too.
 
-To restore onto a **new machine**: clone the repo, copy `deploy/prod/.env` and
-`deploy/prod/backups/` back, run `make prod-up`, then `make prod-restore file=…`.
+To restore onto a **new machine**: clone the repo, copy `~/lifeos-prod/deploy/prod/.env` and
+`~/lifeos-prod/deploy/prod/backups/` back, run `make prod-up`, then `make prod-restore file=…`.
 
 ## Monitoring
 
 - `make prod-monitoring-up` starts Prometheus and Grafana (~400 MB RAM). `make prod-monitoring-down`
   stops them; the history is kept.
 - Grafana: `PUBLIC_URL/grafana/`, user `admin`, password `GRAFANA_ADMIN_PASSWORD` in
-  `deploy/prod/.env`. Open the **LifeOS overview** dashboard: requests, 5xx rate, p95 latency,
+  `~/lifeos-prod/deploy/prod/.env`. Open the **LifeOS overview** dashboard: requests, 5xx rate, p95 latency,
   failed background jobs, memory.
 - The metrics endpoints (`api:9090`, `worker:9090`) are only reachable inside Docker.
 

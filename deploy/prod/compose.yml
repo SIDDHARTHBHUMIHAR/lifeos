@@ -1,6 +1,7 @@
 # Production stack for this machine, served over HTTPS by Tailscale (decision 26).
-#   First time:  make prod-init   (writes deploy/prod/.env with generated secrets)
-#   Start/update: make prod-up    then: sudo tailscale serve --bg 8088
+# It runs from its own checkout (~/lifeos-prod), updated by autodeploy.sh with the images CI
+# built for a green commit (IMAGE_TAG=sha-<commit>). `make prod-up` builds locally instead
+# (IMAGE_TAG=local), e.g. when the registry is unreachable. See docs/operations.md.
 # Separate project, volumes and database from the dev stack in ../docker-compose.yml.
 name: lifeos-prod
 
@@ -76,6 +77,7 @@ services:
     logging: *logging
 
   migrate:
+    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-api:${IMAGE_TAG:-local}
     build: ../../backend
     entrypoint: ["/usr/local/bin/migrate", "up"]
     environment: *backend-env
@@ -84,6 +86,7 @@ services:
     logging: *logging
 
   api:
+    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-api:${IMAGE_TAG:-local}
     build: ../../backend
     restart: unless-stopped
     environment: *backend-env
@@ -96,6 +99,7 @@ services:
     logging: *logging
 
   worker:
+    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-api:${IMAGE_TAG:-local}
     build: ../../backend
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/worker"]
@@ -107,6 +111,7 @@ services:
     logging: *logging
 
   web:
+    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-web:${IMAGE_TAG:-local}
     build:
       context: ../../frontend
       args:

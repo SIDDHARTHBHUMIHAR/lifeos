@@ -32,6 +32,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 24 | 2026-12-12 | The assistant reads only the modules the user allows (all by default) and every change waits for explicit approval | Data leaves the server only for a question that needs it. A misbehaving model can't change anything by itself; every tool call is recorded and approved changes go to `audit_logs`. |
 | 25 | 2026-12-13 | PWA with a hand-written service worker (no next-pwa/Workbox) | A few dozen lines we fully understand; Next's experimental `useOffline` only covers server-rendered data, and LifeOS pages fetch from the API in the browser. |
 | 26 | 2026-12-13 | Production runs on this PC as a separate Compose project behind Caddy, served over HTTPS by Tailscale (`tailscale serve`); Terraform deferred | Zero cost, private to the owner's devices, real certificates without a domain. One origin (`/api` proxied) removes cross-site cookies/CORS. Terraform becomes useful only if LifeOS moves to a cloud VM. |
+| 27 | 2026-12-13 | Continuous deployment is pull-based: cron on this PC runs `autodeploy.sh` every 5 minutes, deploying the newest main commit whose CI-built images exist (images publish only when every check passed), from a separate checkout (`~/lifeos-prod`), with a health check and automatic rollback | Free, no inbound access or self-hosted runner, deploys exactly the tested artifacts, builds nothing on this small machine. Least-privilege credentials: a read-only fine-grained token for this repo and a read:packages registry login. Migrations are forward-only, so they must stay backward compatible for one release (rollback only swaps app containers). |
 
 ## Conventions
 
@@ -101,3 +102,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **7c. Monitoring**: Prometheus metrics (requests by route template/status, latency histograms, background jobs by type/result, Go runtime) on an internal-only listener (`METRICS_ADDR=:9090`, never routed by Caddy); optional `monitoring` profile with Prometheus (15 d / 1 GB retention) and Grafana at `PUBLIC_URL/grafana/` (generated admin password, no sign-up/anonymous access) with a provisioned "LifeOS overview" dashboard; off by default to save RAM (`make prod-monitoring-up/down`); `make prod-up` restarts Caddy so Caddyfile edits apply
 - [x] **7d. Operations**: `docs/operations.md` runbook (setup, updates, backups incl. offsite copy, restore to a new machine, monitoring, secret rotation, troubleshooting); CI job validates the deploy scripts (shellcheck), the production Compose file and the Caddyfile
 - [x] Go live (2026-12-13): https://siddharth.taila76647.ts.net (tailnet only, Let's Encrypt certificate via Tailscale). Verified over real HTTPS: Secure/HttpOnly/Lax session cookie, no installability errors, service worker active, push delivered through FCM, real Tailscale client IPs. Fixed on the way: new accounts now take the browser's timezone (they started in UTC, so "today" was wrong in India)
+
+## Release readiness (SOP §20)
+
+- [ ] **CD**: pull-based deploys (decision 27): CI publishes production images only after all checks; `deploy/prod/autodeploy.sh` + cron; production moved to `~/lifeos-prod`
+- [ ] Owner: GitHub App for production, LeetCode username, push enabled on the phone

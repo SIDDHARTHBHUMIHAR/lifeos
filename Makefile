@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down api worker web test test-integration lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down prod-deploy api worker web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -35,13 +35,19 @@ migrate-down: ## Roll back the last migration
 migration: ## Create a migration: make migration name=create_users
 	cd backend && go run ./cmd/migrate create $(name)
 
-PROD := docker compose --env-file deploy/prod/.env -f deploy/prod/compose.yml
+# Production runs from its own checkout so deploys never touch this working tree (decision 27).
+PROD_HOME ?= $(HOME)/lifeos-prod
+PROD_DIR := $(PROD_HOME)/deploy/prod
+PROD := docker compose --env-file $(PROD_DIR)/.env -f $(PROD_DIR)/compose.yml
 
-prod-init: ## Production: generate deploy/prod/.env with fresh secrets (once)
-	deploy/prod/init.sh
+prod-init: ## Production: generate $(PROD_HOME)/deploy/prod/.env with fresh secrets (once)
+	$(PROD_DIR)/init.sh
 
-prod-up: ## Production: build and (re)start the stack on 127.0.0.1:8088
-	$(PROD) up -d --build --remove-orphans
+prod-deploy: ## Production: deploy the newest green main commit now (cron does this every 5 min)
+	$(PROD_DIR)/autodeploy.sh
+
+prod-up: ## Production: build the checked-out commit locally and (re)start (fallback if GHCR is unreachable)
+	IMAGE_TAG=local $(PROD) up -d --build --remove-orphans
 	$(PROD) restart caddy # pick up Caddyfile edits (its admin API is off, so no hot reload)
 
 prod-down: ## Production: stop the stack (data is kept)
@@ -56,8 +62,8 @@ prod-ps: ## Production: show service status
 prod-backup: ## Production: run a backup now (also runs nightly at 02:30)
 	$(PROD) exec backup /backup.sh
 
-prod-restore: ## Production: restore a dump, e.g. make prod-restore file=deploy/prod/backups/db/lifeos-2026-12-13.dump
-	deploy/prod/restore.sh $(abspath $(file))
+prod-restore: ## Production: restore a dump, e.g. make prod-restore file=$(PROD_DIR)/backups/db/lifeos-2026-12-13.dump
+	$(PROD_DIR)/restore.sh $(abspath $(file))
 
 prod-monitoring-up: ## Production: start Prometheus + Grafana (~400 MB RAM) at PUBLIC_URL/grafana/
 	$(PROD) --profile monitoring up -d prometheus grafana
