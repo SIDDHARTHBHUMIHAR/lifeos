@@ -10,12 +10,13 @@ import (
 
 // Kinds a user can configure in their notification preferences.
 const (
-	KindEventReminder    = "event_reminder"
-	KindTaskDue          = "task_due"
-	KindCIFailure        = "ci_failure"
-	KindIntegrationError = "integration_error"
-	KindBudgetAlert      = "budget_alert"
-	KindTest             = "test"
+	KindEventReminder       = "event_reminder"
+	KindTaskDue             = "task_due"
+	KindCIFailure           = "ci_failure"
+	KindIntegrationError    = "integration_error"
+	KindBudgetAlert         = "budget_alert"
+	KindSubscriptionRenewal = "subscription_renewal"
+	KindTest                = "test"
 )
 
 type Notification struct {

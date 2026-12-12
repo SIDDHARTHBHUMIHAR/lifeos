@@ -15,6 +15,23 @@ export type Transaction = {
 };
 export type Budget = { id: string; category_id: string | null; amount_minor: number; spent_minor: number; ratio: number };
 export type SavingsGoal = { id: string; name: string; target_minor: number; saved_minor: number; target_date: string | null; color: Color; achieved_at: string | null };
+export type Subscription = {
+  id: string;
+  name: string;
+  amount_minor: number;
+  cycle: "weekly" | "monthly" | "quarterly" | "yearly";
+  started_on: string;
+  next_renewal: string;
+  category_id: string | null;
+  auto_log: boolean;
+  remind_days_before: number | null;
+  status: "active" | "paused" | "cancelled";
+  url: string | null;
+  notes: string | null;
+  monthly_equivalent_minor: number;
+};
+export type SubscriptionList = { subscriptions: Subscription[]; monthly_total_minor: number; yearly_total_minor: number };
+
 export type FinanceSummary = {
   month: string;
   currency: string;
@@ -66,6 +83,11 @@ export const financeApi = {
   setBudget: (categoryId: string | null, amountMinor: number) =>
     api<Budget>("/finance/budgets", { method: "PUT", body: JSON.stringify({ category_id: categoryId, amount_minor: amountMinor }) }),
   deleteBudget: (id: string) => api<void>(`/finance/budgets/${id}`, { method: "DELETE" }),
+  subscriptions: () => api<SubscriptionList>("/finance/subscriptions"),
+  createSubscription: (body: Record<string, unknown>) => api<Subscription>("/finance/subscriptions", { method: "POST", body: JSON.stringify(body) }),
+  updateSubscription: (id: string, body: Record<string, unknown>) =>
+    api<Subscription>(`/finance/subscriptions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteSubscription: (id: string) => api<void>(`/finance/subscriptions/${id}`, { method: "DELETE" }),
   savingsGoals: () => api<SavingsGoal[]>("/finance/savings-goals"),
   createSavingsGoal: (body: Record<string, unknown>) => api<SavingsGoal>("/finance/savings-goals", { method: "POST", body: JSON.stringify(body) }),
   contribute: (id: string, amountMinor: number) =>

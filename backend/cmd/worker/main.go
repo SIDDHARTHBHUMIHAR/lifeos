@@ -13,6 +13,7 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/siddharth/lifeos/backend/internal/config"
+	"github.com/siddharth/lifeos/backend/internal/modules/finance"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
@@ -75,6 +76,8 @@ func run() error {
 	mux.HandleFunc(notifications.TypeEmail, notificationsSvc.HandleEmail)
 	mux.HandleFunc(notifications.TypeScan, notificationsSvc.HandleScan)
 	mux.HandleFunc(notifications.TypeDigest, notificationsSvc.HandleDigest)
+	financeSvc := finance.NewService(db, notificationsSvc)
+	mux.HandleFunc(finance.TypeRenewals, financeSvc.HandleRenewals)
 
 	server := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:     cfg.WorkerConcurrency,
@@ -95,7 +98,7 @@ func run() error {
 	}
 
 	// Reminders are checked every minute; digests hourly (each user picks their local hour).
-	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest} {
+	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals} {
 		if _, err := scheduler.Register(spec, asynq.NewTask(task, nil), asynq.Unique(50*time.Second), asynq.MaxRetry(1)); err != nil {
 			return err
 		}

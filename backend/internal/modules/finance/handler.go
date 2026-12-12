@@ -43,6 +43,11 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFun
 	g.PUT("/budgets", h.SetBudget)
 	g.DELETE("/budgets/:id", h.DeleteBudget)
 
+	g.GET("/subscriptions", h.ListSubscriptions)
+	g.POST("/subscriptions", h.CreateSubscription)
+	g.PATCH("/subscriptions/:id", h.UpdateSubscription)
+	g.DELETE("/subscriptions/:id", h.DeleteSubscription)
+
 	g.GET("/savings-goals", h.ListSavingsGoals)
 	g.POST("/savings-goals", h.CreateSavingsGoal)
 	g.PATCH("/savings-goals/:id", h.UpdateSavingsGoal)
@@ -191,6 +196,36 @@ func (h *Handler) SetBudget(c *gin.Context) {
 func (h *Handler) DeleteBudget(c *gin.Context) {
 	if id, ok := pathID(c); ok {
 		h.noContent(c, h.svc.DeleteBudget(c.Request.Context(), authctx.UserID(c), id))
+	}
+}
+
+func (h *Handler) ListSubscriptions(c *gin.Context) {
+	list, err := h.svc.Subscriptions(c.Request.Context(), authctx.UserID(c))
+	h.reply(c, list, err)
+}
+
+func (h *Handler) CreateSubscription(c *gin.Context) {
+	var in SubscriptionInput
+	if !request.BindJSON(c, &in) {
+		return
+	}
+	sub, err := h.svc.SaveSubscription(c.Request.Context(), authctx.UserID(c), nil, in)
+	h.created(c, sub, err)
+}
+
+func (h *Handler) UpdateSubscription(c *gin.Context) {
+	id, ok := pathID(c)
+	var in SubscriptionInput
+	if !ok || !request.BindJSON(c, &in) {
+		return
+	}
+	sub, err := h.svc.SaveSubscription(c.Request.Context(), authctx.UserID(c), &id, in)
+	h.reply(c, sub, err)
+}
+
+func (h *Handler) DeleteSubscription(c *gin.Context) {
+	if id, ok := pathID(c); ok {
+		h.noContent(c, h.svc.DeleteSubscription(c.Request.Context(), authctx.UserID(c), id))
 	}
 }
 

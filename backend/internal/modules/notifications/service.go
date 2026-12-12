@@ -37,6 +37,7 @@ var kinds = []Kind{
 	{notify.KindCIFailure, "Failed GitHub Actions runs", true, true},
 	{notify.KindIntegrationError, "Integrations that need attention", true, true},
 	{notify.KindBudgetAlert, "Budget at 80% / exceeded", true, false},
+	{notify.KindSubscriptionRenewal, "Upcoming subscription renewals", true, true},
 }
 
 type Notification struct {

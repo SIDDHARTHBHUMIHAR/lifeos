@@ -71,8 +71,10 @@ type Transaction struct {
 	Description string      `json:"description"`
 	Notes       *string     `json:"notes"`
 	Tags        fields.Tags `gorm:"type:text[]" json:"tags"`
-	CreatedAt   time.Time   `json:"created_at"`
-	UpdatedAt   time.Time   `json:"updated_at"`
+	// SubscriptionID is set on payments logged automatically for a subscription.
+	SubscriptionID *uuid.UUID `gorm:"type:uuid" json:"subscription_id"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 type TransactionInput struct {

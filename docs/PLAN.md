@@ -73,7 +73,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 ## Phase 4 – Personal Management
 
 - [x] **4a. Finance core**: currency in profile, income/expense categories (defaults seeded on first use), transactions (filters, search, tags), monthly budgets per category + overall with 80%/100% alerts, savings goals with contributions, monthly summary (totals, savings rate, by category, top payees, daily series, 12 months). UI: Finance page with validated two-series chart, budgets, savings goals; Profile settings (name, timezone, currency); dashboard expenses widget
-- [ ] **4b. Subscriptions & recurring expenses**
+- [x] **4b. Subscriptions & recurring expenses**: weekly/monthly/quarterly/yearly plans anchored to their start date (no month-end drift), hourly worker job logs each payment as an expense (unique per plan+date, catches up missed periods), renewal reminders N days before, pause/cancel/resume (resume reschedules, never back-charges), monthly/yearly totals; Subscriptions page
 - [ ] **4c. CSV import**
 - [ ] **4d. Knowledge hub** (notes, bookmarks, learning resources, search)
 - [ ] **4e. Documents** (PDF uploads, local storage)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FinanceNav } from "@/components/finance/finance-nav";
 import { MonthlyChart } from "@/components/finance/monthly-chart";
 import { ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -58,6 +59,7 @@ export default function FinancePage() {
 
   return (
     <div className="flex flex-col gap-8">
+      <FinanceNav />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Finance · {monthLabel}</h1>
         <div className="flex gap-2 text-sm">
