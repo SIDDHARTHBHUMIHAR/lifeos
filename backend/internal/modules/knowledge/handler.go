@@ -2,6 +2,8 @@ package knowledge
 
 import (
 	"errors"
+	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,7 +15,13 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/httpapi/request"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
 	"github.com/siddharth/lifeos/backend/internal/platform/fields"
+	"github.com/siddharth/lifeos/backend/internal/platform/storage"
 )
+
+func isMaxBytes(err error) bool {
+	var mbe *http.MaxBytesError
+	return errors.As(err, &mbe)
+}
 
 type Handler struct {
 	svc *Service
@@ -37,6 +45,13 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFun
 	g.POST("/bookmarks", h.CreateBookmark)
 	g.PATCH("/bookmarks/:id", h.UpdateBookmark)
 	g.DELETE("/bookmarks/:id", h.DeleteBookmark)
+
+	g.GET("/documents", h.ListDocuments)
+	g.POST("/documents", h.UploadDocument)
+	g.GET("/documents/usage", h.DocumentUsage)
+	g.GET("/documents/:id/content", h.DocumentContent)
+	g.PATCH("/documents/:id", h.UpdateDocument)
+	g.DELETE("/documents/:id", h.DeleteDocument)
 
 	g.GET("/resources", h.ListResources)
 	g.POST("/resources", h.CreateResource)
@@ -159,6 +174,103 @@ func (h *Handler) DeleteResource(c *gin.Context) {
 	}
 }
 
+// UploadDocument takes multipart/form-data with an optional "note_id" field followed by
+// "file". The file is streamed straight to storage (never buffered whole in memory).
+func (h *Handler) UploadDocument(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.svc.limits.MaxBytes+1<<20)
+	mr, err := c.Request.MultipartReader()
+	if err != nil {
+		fail(c, fields.ValidationError{"file": "send the file as multipart/form-data"})
+		return
+	}
+	var noteID *uuid.UUID
+	for {
+		part, err := mr.NextPart()
+		if err != nil {
+			fail(c, fields.ValidationError{"file": "is required"})
+			return
+		}
+		switch part.FormName() {
+		case "note_id":
+			b, _ := io.ReadAll(io.LimitReader(part, 64))
+			if v := strings.TrimSpace(string(b)); v != "" {
+				id, err := uuid.Parse(v)
+				if err != nil {
+					fail(c, fields.ValidationError{"note_id": "must be a UUID"})
+					return
+				}
+				noteID = &id
+			}
+		case "file":
+			doc, err := h.svc.Upload(c.Request.Context(), authctx.UserID(c), part.FileName(), part, noteID)
+			created(c, doc, err)
+			return
+		}
+	}
+}
+
+func (h *Handler) ListDocuments(c *gin.Context) {
+	f := filter(c)
+	var noteID *uuid.UUID
+	if v := c.Query("note_id"); v != "" {
+		id, err := uuid.Parse(v)
+		if err != nil {
+			fail(c, fields.ValidationError{"note_id": "must be a UUID"})
+			return
+		}
+		noteID = &id
+	}
+	items, total, err := h.svc.Documents(c.Request.Context(), authctx.UserID(c), f, noteID)
+	list(c, items, total, f, err)
+}
+
+func (h *Handler) DocumentUsage(c *gin.Context) {
+	u, err := h.svc.Usage(c.Request.Context(), authctx.UserID(c))
+	reply(c, u, err)
+}
+
+// DocumentContent streams the file. User uploads are served with a sandboxing CSP and nosniff,
+// so even a crafted file can't run script on the API origin. ?download=1 forces a download.
+func (h *Handler) DocumentContent(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	doc, f, err := h.svc.OpenDocument(c.Request.Context(), authctx.UserID(c), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	defer f.Close()
+	disposition := "inline"
+	if c.Query("download") == "1" || doc.ContentType == "text/plain" {
+		disposition = "attachment"
+	}
+	hdr := c.Writer.Header()
+	hdr.Set("Content-Type", doc.ContentType)
+	hdr.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": doc.Filename}))
+	hdr.Set("X-Content-Type-Options", "nosniff")
+	hdr.Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox")
+	hdr.Set("Cache-Control", "private, max-age=300")
+	hdr.Set("ETag", `"`+doc.SHA256+`"`)
+	http.ServeContent(c.Writer, c.Request, "", doc.CreatedAt, f)
+}
+
+func (h *Handler) UpdateDocument(c *gin.Context) {
+	id, ok := pathID(c)
+	var in DocumentInput
+	if ok && request.BindJSON(c, &in) {
+		d, err := h.svc.UpdateDocument(c.Request.Context(), authctx.UserID(c), id, in)
+		reply(c, d, err)
+	}
+}
+
+func (h *Handler) DeleteDocument(c *gin.Context) {
+	if id, ok := pathID(c); ok {
+		noContent(c, h.svc.DeleteDocument(c.Request.Context(), authctx.UserID(c), id))
+	}
+}
+
 func reply(c *gin.Context, data any, err error) {
 	if err != nil {
 		fail(c, err)
@@ -190,6 +302,16 @@ func fail(c *gin.Context, err error) {
 		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", "request validation failed", map[string]string(ve))
 	case errors.Is(err, ErrNotFound):
 		response.NotFound(c, "not found")
+	case errors.Is(err, ErrUnsupportedType):
+		response.Error(c, http.StatusUnsupportedMediaType, "unsupported_type", "only PDF, PNG, JPEG, WebP and plain-text files can be uploaded", nil)
+	case errors.Is(err, ErrTooLarge):
+		response.Error(c, http.StatusRequestEntityTooLarge, "too_large", "file is larger than the upload limit", nil)
+	case errors.Is(err, ErrQuota):
+		response.Error(c, http.StatusInsufficientStorage, "quota_exceeded", "your storage quota is full; delete some files first", nil)
+	case errors.Is(err, storage.ErrNotFound):
+		response.NotFound(c, "file is missing from storage")
+	case isMaxBytes(err):
+		response.Error(c, http.StatusRequestEntityTooLarge, "too_large", "file is larger than the upload limit", nil)
 	case errors.Is(err, ErrDuplicate):
 		response.Error(c, http.StatusConflict, "duplicate", "you've already saved this URL", nil)
 	default:

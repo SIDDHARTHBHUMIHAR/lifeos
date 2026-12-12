@@ -28,6 +28,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
+	"github.com/siddharth/lifeos/backend/internal/platform/storage"
 )
 
 type Deps struct {
@@ -39,6 +40,8 @@ type Deps struct {
 	Keyring   *encryption.Keyring
 	Queue     integrations.Enqueuer
 	Providers []integrations.Provider
+	// Storage is optional; a local store at Config.Storage.Dir is used when nil.
+	Storage storage.Store
 	// Notifications is optional; one is built from Config.SMTP when nil.
 	Notifications *notifications.Service
 }
@@ -87,7 +90,22 @@ func NewRouter(d Deps) *gin.Engine {
 	integrationsSvc.SetNotifier(notificationsSvc)
 	notifications.NewHandler(notificationsSvc, limiter).RegisterRoutes(v1, requireAuth)
 	finance.NewHandler(finance.NewService(d.DB, notificationsSvc)).RegisterRoutes(v1, requireAuth)
-	knowledge.NewHandler(knowledge.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
+	knowledgeSvc := knowledge.NewService(d.DB)
+	store := d.Storage
+	if store == nil {
+		if local, err := storage.NewLocal(d.Config.Storage.Dir); err == nil {
+			store = local
+		} else {
+			d.Log.Error("document storage unavailable; uploads disabled", "error", err)
+		}
+	}
+	if store != nil {
+		knowledgeSvc.WithStorage(store, knowledge.DocumentLimits{
+			MaxBytes:   int64(d.Config.Storage.MaxFileMB) << 20,
+			QuotaBytes: int64(d.Config.Storage.UserQuotaMB) << 20,
+		})
+	}
+	knowledge.NewHandler(knowledgeSvc).RegisterRoutes(v1, requireAuth)
 
 	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)

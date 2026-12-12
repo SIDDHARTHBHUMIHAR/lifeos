@@ -3,14 +3,16 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BookmarksPanel } from "@/components/knowledge/bookmarks-panel";
+import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { LearningPanel } from "@/components/knowledge/learning-panel";
 import { NotesPanel } from "@/components/knowledge/notes-panel";
-import { type SearchHit, knowledgeApi } from "@/lib/knowledge";
+import { type SearchHit, documentURL, knowledgeApi } from "@/lib/knowledge";
 
 const tabs = [
   { key: "notes", label: "Notes" },
   { key: "bookmarks", label: "Bookmarks" },
   { key: "learning", label: "Learning" },
+  { key: "documents", label: "Documents" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["key"];
@@ -45,6 +47,7 @@ function Knowledge() {
     setQ("");
     setHits(null);
     if (h.kind === "bookmark" && h.url) window.open(h.url, "_blank", "noopener");
+    else if (h.kind === "document") window.open(documentURL(h.id), "_blank", "noopener");
     else router.push(h.kind === "note" ? `/knowledge?tab=notes&note=${h.id}` : `/knowledge?tab=learning`);
   }
 
@@ -91,6 +94,7 @@ function Knowledge() {
       {tab === "notes" && <NotesPanel openId={params.get("note")} />}
       {tab === "bookmarks" && <BookmarksPanel />}
       {tab === "learning" && <LearningPanel />}
+      {tab === "documents" && <DocumentsPanel />}
     </div>
   );
 }

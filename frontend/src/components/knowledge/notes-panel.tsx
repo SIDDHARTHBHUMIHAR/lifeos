@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { Markdown } from "@/components/knowledge/markdown";
 import { ApiRequestError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
@@ -118,6 +119,7 @@ function NoteEditor({ note, onSaved, onDeleted }: { note: Note | null; onSaved: 
         <div className="min-h-64 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">{body ? <Markdown>{body}</Markdown> : <p className="text-sm text-zinc-500">Nothing to preview.</p>}</div>
       )}
       <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Tags, comma-separated" className={input} aria-label="Tags" />
+      {note && <DocumentsPanel noteId={note.id} compact />}
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={save} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
           Save

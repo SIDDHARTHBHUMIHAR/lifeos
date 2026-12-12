@@ -30,6 +30,14 @@ type Config struct {
 	GitHub      GitHubConfig
 	LeetCode    LeetCodeConfig
 	SMTP        SMTPConfig
+	Storage     StorageConfig
+}
+
+// StorageConfig controls uploaded documents (local disk, decision 22).
+type StorageConfig struct {
+	Dir         string
+	MaxFileMB   int
+	UserQuotaMB int
 }
 
 // SMTPConfig configures outgoing email. Leaving Host empty disables email notifications.
@@ -136,6 +144,11 @@ func Load() (*Config, error) {
 	}
 	if cfg.SMTP.TLS == "none" && cfg.IsProduction() {
 		return nil, fmt.Errorf("SMTP_TLS=none is only allowed outside production")
+	}
+	cfg.Storage = StorageConfig{
+		Dir:         getEnv("STORAGE_DIR", "./data/uploads"),
+		MaxFileMB:   getEnvInt("STORAGE_MAX_FILE_MB", 20),
+		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
 	}
 	cfg.LeetCode = LeetCodeConfig{
 		SyncEnabled: getEnvBool("LEETCODE_SYNC_ENABLED", true),

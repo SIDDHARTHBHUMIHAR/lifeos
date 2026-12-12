@@ -12,10 +12,13 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/siddharth/lifeos/backend/internal/platform/fields"
+	"github.com/siddharth/lifeos/backend/internal/platform/storage"
 )
 
 type Service struct {
-	db *gorm.DB
+	db     *gorm.DB
+	store  storage.Store // nil until WithStorage
+	limits DocumentLimits
 }
 
 func NewService(db *gorm.DB) *Service {
@@ -220,6 +223,9 @@ func (s *Service) Search(ctx context.Context, userID uuid.UUID, query string, li
 		  UNION ALL
 		  SELECT 'resource', id, title, ` + h("coalesce(creator, '') || ' ' || coalesce(notes, '')") + `, url, ts_rank(search, to_tsquery('english', @q))
 		    FROM learning_resources WHERE user_id = @user AND search @@ to_tsquery('english', @q)
+		  UNION ALL
+		  SELECT 'document', id, filename, '', NULL, ts_rank(search, to_tsquery('simple', @q))
+		    FROM documents WHERE user_id = @user AND search @@ to_tsquery('simple', @q)
 		) hits ORDER BY rank DESC LIMIT @limit`
 	err := s.db.WithContext(ctx).Raw(sql, map[string]any{"q": tsq, "user": userID, "limit": limit}).Scan(&hits).Error
 	return hits, err

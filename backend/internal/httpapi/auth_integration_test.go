@@ -105,6 +105,7 @@ func newIntegrationAPIWith(t *testing.T, setup func(cfg *config.Config, db *gorm
 		Database: config.DatabaseConfig{URL: dbURL, MaxOpenConns: 5, MaxIdleConns: 1, ConnMaxLifetime: time.Minute},
 		Auth:     config.AuthConfig{SessionTTL: time.Hour, CookieName: "lifeos_session"},
 
+		Storage:        config.StorageConfig{Dir: t.TempDir(), MaxFileMB: 1, UserQuotaMB: 2},
 		EncryptionKeys: testEncryptionKeys,
 		SyncInterval:   time.Hour,
 		FrontendURL:    testOrigin,

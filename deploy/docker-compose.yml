@@ -61,6 +61,8 @@ services:
       SMTP_PORT: "1025"
       SMTP_TLS: none
       ENCRYPTION_KEYS: dev:Z21mB/5lC1tXmCUWd04mHRcpHI/6froBV30sx03kQys= # dev only
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -90,5 +92,6 @@ services:
       - api
 
 volumes:
+  uploads: # documents (decision 22); back this up with the database
   pgdata:
   redisdata:
