@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/authctx"
@@ -111,6 +112,16 @@ func (h *Handler) Logout(c *gin.Context) {
 	}
 	h.clearCookie(c)
 	response.NoContent(c)
+}
+
+// SetSessionCookie is used by other sign-in flows (e.g. GitHub) after StartSession.
+func (h *Handler) SetSessionCookie(c *gin.Context, token string) { h.setCookie(c, token) }
+
+// CurrentUser returns the signed-in user for routes that do not require auth, if any.
+func (h *Handler) CurrentUser(c *gin.Context) (uuid.UUID, bool) {
+	token, _ := c.Cookie(h.cfg.CookieName)
+	userID, _, err := h.svc.Authenticate(c.Request.Context(), token)
+	return userID, err == nil
 }
 
 func (h *Handler) setCookie(c *gin.Context, token string) {

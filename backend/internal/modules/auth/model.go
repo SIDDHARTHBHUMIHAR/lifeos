@@ -14,6 +14,7 @@ import (
 var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	ErrInvalidSession     = errors.New("invalid or expired session")
+	ErrNoVerifiedEmail    = errors.New("no verified email address")
 )
 
 type Session struct {
@@ -59,3 +60,23 @@ func hashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
 }
+
+// OAuthAccount links an external identity (e.g. a GitHub user) that can sign in to a LifeOS user.
+type OAuthAccount struct {
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID         uuid.UUID `gorm:"type:uuid"`
+	Provider       string
+	ProviderUserID string
+	ProviderLogin  *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+var (
+	// ErrIdentityLinkedElsewhere: the external account already belongs to another LifeOS user.
+	ErrIdentityLinkedElsewhere = errors.New("external account is linked to another user")
+	// ErrDifferentIdentityLinked: this user already linked a different account of the same provider.
+	ErrDifferentIdentityLinked = errors.New("a different account of this provider is already linked")
+)
+
+func (OAuthAccount) TableName() string { return "oauth_accounts" }

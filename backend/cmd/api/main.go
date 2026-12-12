@@ -69,7 +69,7 @@ func run() error {
 		Addr: fmt.Sprintf(":%d", cfg.HTTP.Port),
 		Handler: httpapi.NewRouter(httpapi.Deps{
 			Config: cfg, Log: log, DB: db, Redis: rdb,
-			Keyring: keyring, Queue: queue, Providers: providers.Build(cfg, log),
+			Keyring: keyring, Queue: queue, Providers: providers.Build(cfg, db),
 		}),
 		ReadTimeout:  cfg.HTTP.ReadTimeout,
 		WriteTimeout: cfg.HTTP.WriteTimeout,

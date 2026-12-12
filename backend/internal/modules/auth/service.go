@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
 )
@@ -176,4 +177,82 @@ func truncate(s string, n int) *string {
 	}
 	// Byte truncation can split a multi-byte rune; Postgres rejects invalid UTF-8.
 	return optional(strings.ToValidUTF8(s, ""))
+}
+
+// StartSession signs a user in after an external identity check (e.g. GitHub OAuth).
+func (s *Service) StartSession(ctx context.Context, userID uuid.UUID, client ClientInfo) (string, error) {
+	return s.startSession(ctx, userID, client)
+}
+
+// ExternalIdentity is a verified identity from an OAuth provider.
+type ExternalIdentity struct {
+	Provider       string
+	ProviderUserID string
+	Login          string
+	Email          string // verified primary email, required to create an account
+	DisplayName    string
+}
+
+// FindUserByIdentity returns the LifeOS user linked to the identity, or nil if none is.
+func (s *Service) FindUserByIdentity(ctx context.Context, id ExternalIdentity) (*uuid.UUID, error) {
+	acct, err := s.repo.FindOAuthAccount(ctx, id.Provider, id.ProviderUserID)
+	if err != nil || acct == nil {
+		return nil, err
+	}
+	if acct.ProviderLogin == nil || *acct.ProviderLogin != id.Login {
+		if err := s.repo.UpdateOAuthLogin(ctx, acct.ID, id.Login); err != nil {
+			s.log.Warn("oauth login name update failed", "error", err)
+		}
+	}
+	return &acct.UserID, nil
+}
+
+// RegisterWithIdentity creates a password-less account linked to the identity. It refuses when
+// the email already belongs to an account: LifeOS does not verify emails, so linking by email
+// would let whoever registered the address first take over the provider login.
+func (s *Service) RegisterWithIdentity(ctx context.Context, id ExternalIdentity) (*users.User, error) {
+	if id.Email == "" {
+		return nil, ErrNoVerifiedEmail
+	}
+	displayName := strings.TrimSpace(id.DisplayName)
+	if displayName == "" {
+		displayName = id.Login
+	}
+	u := &users.User{Email: normalizeEmail(id.Email), DisplayName: displayName}
+	err := s.repo.Transaction(ctx, func(tx *gorm.DB) error {
+		if err := s.users.WithTx(tx).Create(ctx, u); err != nil {
+			return err
+		}
+		return s.repo.WithTx(tx).CreateOAuthAccount(ctx, &OAuthAccount{
+			UserID: u.ID, Provider: id.Provider, ProviderUserID: id.ProviderUserID, ProviderLogin: optional(id.Login),
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+// LinkIdentity attaches the identity to an existing, signed-in user.
+func (s *Service) LinkIdentity(ctx context.Context, userID uuid.UUID, id ExternalIdentity) error {
+	existing, err := s.repo.FindOAuthAccount(ctx, id.Provider, id.ProviderUserID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		if existing.UserID != userID {
+			return ErrIdentityLinkedElsewhere
+		}
+		return nil // already linked to this user
+	}
+	mine, err := s.repo.FindOAuthAccountForUser(ctx, userID, id.Provider)
+	if err != nil {
+		return err
+	}
+	if mine != nil {
+		return ErrDifferentIdentityLinked
+	}
+	return s.repo.CreateOAuthAccount(ctx, &OAuthAccount{
+		UserID: userID, Provider: id.Provider, ProviderUserID: id.ProviderUserID, ProviderLogin: optional(id.Login),
+	})
 }

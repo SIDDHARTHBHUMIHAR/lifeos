@@ -87,3 +87,5 @@ func nullIfEmpty(s string) any {
 	}
 	return s
 }
+
+func (r *Repository) WithTx(tx *gorm.DB) *Repository { return &Repository{db: tx} }

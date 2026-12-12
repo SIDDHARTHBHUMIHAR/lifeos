@@ -63,7 +63,7 @@ func run() error {
 	defer queue.Close()
 
 	svc := integrations.NewService(integrations.NewRepository(db),
-		integrations.NewRegistry(providers.Build(cfg, log)...), keyring, queue, rdb, log, cfg.SyncInterval)
+		integrations.NewRegistry(providers.Build(cfg, db)...), keyring, queue, rdb, log, cfg.SyncInterval)
 
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(integrations.TypeSync, svc.HandleSyncTask)

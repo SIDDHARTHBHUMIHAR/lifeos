@@ -24,7 +24,23 @@ type Config struct {
 	SyncInterval time.Duration
 	// WorkerConcurrency is the number of jobs a worker process runs in parallel.
 	WorkerConcurrency int
+
+	// FrontendURL is where browser redirects (e.g. after OAuth) land.
+	FrontendURL string
+	GitHub      GitHubConfig
 }
+
+// GitHubConfig configures the LifeOS GitHub App. Leaving ClientID empty disables GitHub.
+type GitHubConfig struct {
+	ClientID     string
+	ClientSecret string
+	AppSlug      string // github.com/apps/<slug>, used for the install link
+	CallbackURL  string // must match the GitHub App's callback URL exactly
+	APIBaseURL   string
+	OAuthBaseURL string
+}
+
+func (g GitHubConfig) Enabled() bool { return g.ClientID != "" && g.ClientSecret != "" }
 
 type HTTPConfig struct {
 	Port            int
@@ -83,6 +99,15 @@ func Load() (*Config, error) {
 	cfg.EncryptionKeys = os.Getenv("ENCRYPTION_KEYS")
 	cfg.SyncInterval = getEnvDuration("SYNC_INTERVAL", time.Hour)
 	cfg.WorkerConcurrency = getEnvInt("WORKER_CONCURRENCY", 10)
+	cfg.FrontendURL = strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:3000"), "/")
+	cfg.GitHub = GitHubConfig{
+		ClientID:     os.Getenv("GITHUB_APP_CLIENT_ID"),
+		ClientSecret: os.Getenv("GITHUB_APP_CLIENT_SECRET"),
+		AppSlug:      os.Getenv("GITHUB_APP_SLUG"),
+		CallbackURL:  getEnv("GITHUB_APP_CALLBACK_URL", "http://localhost:8000/api/v1/auth/github/callback"),
+		APIBaseURL:   strings.TrimRight(getEnv("GITHUB_API_URL", "https://api.github.com"), "/"),
+		OAuthBaseURL: strings.TrimRight(getEnv("GITHUB_OAUTH_URL", "https://github.com"), "/"),
+	}
 
 	if cfg.EncryptionKeys == "" {
 		return nil, fmt.Errorf("ENCRYPTION_KEYS is required (generate one with: echo \"k1:$(openssl rand -base64 32)\")")

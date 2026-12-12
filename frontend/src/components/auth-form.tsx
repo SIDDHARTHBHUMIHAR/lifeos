@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ApiRequestError } from "@/lib/api";
+import { GitHubButton } from "@/components/github-button";
+import { api, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { githubErrorMessage } from "@/lib/github";
 
 type Mode = "login" | "register";
 
@@ -16,7 +18,9 @@ const copy = {
 export function AuthForm({ mode }: { mode: Mode }) {
   const { user, loading, login, register } = useAuth();
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const params = useSearchParams();
+  const [error, setError] = useState<string | null>(githubErrorMessage(params.get("github_error")));
+  const [githubEnabled, setGithubEnabled] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const t = copy[mode];
@@ -24,6 +28,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
   useEffect(() => {
     if (!loading && user) router.replace("/dashboard");
   }, [loading, user, router]);
+
+  useEffect(() => {
+    api<{ github: boolean }>("/auth/providers")
+      .then((p) => setGithubEnabled(p.github))
+      .catch(() => setGithubEnabled(false));
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -53,6 +63,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
       <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+
+      {githubEnabled && (
+        <div className="mt-6 flex flex-col gap-4">
+          <GitHubButton label="Continue with GitHub" />
+          <div className="flex items-center gap-3 text-xs text-zinc-500">
+            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+            or with email
+            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+          </div>
+        </div>
+      )}
 
       <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
         {mode === "register" && (

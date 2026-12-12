@@ -58,6 +58,11 @@ func (a *testAPI) as() *testAPI {
 }
 
 func newIntegrationAPI(t *testing.T, providers ...integrations.Provider) *testAPI {
+	return newIntegrationAPIWith(t, func(*config.Config, *gorm.DB) []integrations.Provider { return providers })
+}
+
+// newIntegrationAPIWith lets a test adjust config and build providers that need the database.
+func newIntegrationAPIWith(t *testing.T, setup func(cfg *config.Config, db *gorm.DB) []integrations.Provider) *testAPI {
 	t.Helper()
 	dbURL, redisURL := os.Getenv("TEST_DATABASE_URL"), os.Getenv("TEST_REDIS_URL")
 	if dbURL == "" || redisURL == "" {
@@ -90,6 +95,7 @@ func newIntegrationAPI(t *testing.T, providers ...integrations.Provider) *testAP
 
 		EncryptionKeys: testEncryptionKeys,
 		SyncInterval:   time.Hour,
+		FrontendURL:    testOrigin,
 	}
 	db, err := database.Connect(ctx, cfg.Database)
 	if err != nil {
@@ -119,6 +125,7 @@ func newIntegrationAPI(t *testing.T, providers ...integrations.Provider) *testAP
 		}
 	})
 
+	providers := setup(cfg, db)
 	gin.SetMode(gin.TestMode)
 	router := NewRouter(Deps{
 		Config:    cfg,

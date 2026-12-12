@@ -12,6 +12,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/httpapi/middleware"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
+	"github.com/siddharth/lifeos/backend/internal/modules/github"
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
@@ -66,6 +67,17 @@ func NewRouter(d Deps) *gin.Engine {
 	integrationsSvc := integrations.NewService(integrations.NewRepository(d.DB), integrations.NewRegistry(d.Providers...),
 		d.Keyring, d.Queue, d.Redis, d.Log, d.Config.SyncInterval)
 	integrations.NewHandler(integrationsSvc, limiter).RegisterRoutes(v1, requireAuth)
+
+	// Which sign-in methods the login page should offer.
+	v1.GET("/auth/providers", func(c *gin.Context) {
+		response.OK(c, gin.H{"github": d.Config.GitHub.Enabled()})
+	})
+	if d.Config.GitHub.Enabled() {
+		githubSvc := github.NewService(github.NewClient(d.Config.GitHub), github.NewStore(d.DB), d.Redis, authSvc, usersRepo, integrationsSvc)
+		github.NewHandler(githubSvc, authHandler, d.Config, d.Log).RegisterRoutes(v1, requireAuth)
+	} else {
+		github.RegisterDisabledRoutes(v1, d.Config)
+	}
 
 	return r
 }
