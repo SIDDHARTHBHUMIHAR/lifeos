@@ -8,10 +8,10 @@ import type { DevReport } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth";
 import type { GitHubOverview } from "@/lib/github";
 import type { LeetCodeOverview } from "@/lib/leetcode";
+import { type TaskStats, taskApi } from "@/lib/tasks";
 
 // Modules still to come (SOP §6.1).
 const upcoming = [
-  { title: "Tasks", phase: "Phase 3" },
   { title: "Habits", phase: "Phase 3" },
   { title: "Monthly expenses", phase: "Phase 4" },
 ];
@@ -21,6 +21,7 @@ export default function DashboardPage() {
   const [dev, setDev] = useState<DevReport | null>(null);
   const [github, setGitHub] = useState<GitHubOverview | null>(null);
   const [leetcode, setLeetCode] = useState<LeetCodeOverview | null>(null);
+  const [tasks, setTasks] = useState<TaskStats | null>(null);
 
   useEffect(() => {
     // Each widget loads on its own: one failing integration must not blank the dashboard.
@@ -30,6 +31,7 @@ export default function DashboardPage() {
       .then(setGitHub)
       .catch(() => setGitHub(null));
     api<LeetCodeOverview>("/leetcode/overview").then(setLeetCode).catch(() => setLeetCode(null));
+    taskApi.stats().then(setTasks).catch(() => setTasks(null));
   }, []);
 
   return (
@@ -47,6 +49,20 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Widget title="Tasks" href="/tasks">
+          {tasks ? (
+            <>
+              <Big>{tasks.due_today} due today</Big>
+              <Sub>
+                {tasks.overdue > 0 && <span className="text-red-600 dark:text-red-400">{tasks.overdue} overdue · </span>}
+                {tasks.open} open · {tasks.completed_7d} done this week
+              </Sub>
+            </>
+          ) : (
+            <Sub>Loading…</Sub>
+          )}
+        </Widget>
+
         <Widget title="Coding streak" href="/developer">
           {dev ? (
             <>

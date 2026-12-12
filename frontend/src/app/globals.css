@@ -11,6 +11,16 @@
   --viz-seq-3: #1c5cab;
   --viz-seq-4: #0d366b;
   --viz-series-1: #2a78d6;
+
+  /* Project / category colors: the validated categorical palette (dataviz reference), light steps. */
+  --cat-blue: #2a78d6;
+  --cat-orange: #eb6834;
+  --cat-aqua: #1baf7a;
+  --cat-yellow: #eda100;
+  --cat-magenta: #e87ba4;
+  --cat-green: #008300;
+  --cat-violet: #6250d6;
+  --cat-red: #e34948;
 }
 
 @theme inline {
@@ -32,6 +42,15 @@
     --viz-seq-3: #6da7ec;
     --viz-seq-4: #b7d3f6;
     --viz-series-1: #3987e5;
+
+    --cat-blue: #3987e5;
+    --cat-orange: #d95926;
+    --cat-aqua: #199e70;
+    --cat-yellow: #c98500;
+    --cat-magenta: #d55181;
+    --cat-green: #008300;
+    --cat-violet: #9085e9;
+    --cat-red: #e66767;
   }
 }
 

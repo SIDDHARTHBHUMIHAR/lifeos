@@ -22,6 +22,9 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 14 | 2026-12-12 | Integration tokens are sealed with AES-256-GCM in the app (key ring in `ENCRYPTION_KEYS`, integration ID as AAD) | DB dumps and backups never contain usable tokens. Rotation means prepending a key. |
 | 15 | 2026-12-12 | `developer_daily_stats` is a SQL **view** over synced GitHub/LeetCode data and manual entries, not a table | It can never drift from its sources and needs no recompute hooks. It can become a materialized view if it ever gets slow. |
 | 16 | 2026-12-12 | Frontend on Next 16 / React 19.3 / ESLint 10 / TypeScript 6.0 / Node 24 LTS (`frontend/.nvmrc`). TypeScript 7 deferred | `eslint-config-next` 16 caps TypeScript below 6.1. Node 20 reached end of life in April 2026. |
+| 17 | 2026-12-12 | Task boards use fixed columns (todo / in_progress / blocked / done). Recurring tasks follow a fixed schedule: completing one spawns the next occurrence in the same series | Status keeps one meaning for analytics and the AI assistant. Fixed schedules don't drift when a task is done late. |
+| 18 | 2026-12-12 | Calendar is LifeOS-only in Phase 3; Google Calendar sync later as an integration | Avoids a Google Cloud OAuth setup now; the Phase 2 integration framework fits it later. |
+| 19 | 2026-12-12 | Notifications: in-app + email via SMTP (Mailpit locally); push in Phase 6 | Works with any mail provider; no credentials needed in development. |
 
 ## Conventions
 
@@ -59,7 +62,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 ## Phase 3 – Productivity Modules
 
 - [x] **3.0 Frontend platform upgrade**: Next 16, ESLint 10 (native flat config), TypeScript 6.0, Node 24 LTS in Docker/CI; PostCSS override dropped (Next 16 ships a patched one)
-- [ ] **3a. Tasks & projects**
+- [x] **3a. Tasks & projects**: tasks (priority, tags, category, due date/time in user timezone, recurrence with fixed schedule + series history), projects (colors, archive, delete moves tasks to Inbox), categories, filters/search/paging, stats + 30-day completion history. UI: list grouped by due date, drag-and-drop board, editor, projects page, dashboard widget
 - [ ] **3b. Goals & habits** (incl. personal coding goals)
 - [ ] **3c. Calendar**
 - [ ] **3d. Notifications & reminders**
