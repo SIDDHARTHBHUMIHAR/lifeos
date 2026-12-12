@@ -34,5 +34,8 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] Auth: register, login, logout, sessions (hashed tokens, Redis-cached), argon2id, rate limiting, Origin-based CSRF check
 - [x] Users: `GET/PATCH /users/me` (display name, timezone, avatar, bio)
 - [x] Frontend: login/register pages, authenticated layout, initial dashboard shell
-- [ ] Frontend container in Compose
-- [ ] CI: GitHub Actions running vet, tests, lint and build
+- [x] Frontend container in Compose (Next.js standalone image)
+- [x] CI: GitHub Actions (gofmt, tidy, vet, race tests with Postgres/Redis, govulncheck, lint, typecheck, build, npm audit, images to GHCR tagged `sha-<commit>`)
+- [x] Dependabot for Go, npm, Actions and Docker base images
+- [ ] Push to GitHub and confirm the first CI run is green
+- [ ] Upgrade Go toolchain (then make govulncheck blocking)

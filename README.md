@@ -25,4 +25,6 @@ make web           # http://localhost:3000
 
 Or run everything in containers: `make up`.
 
+CI (`.github/workflows/ci.yml`) runs on every push and PR. Images publish to GHCR from `main`.
+
 Run `make help` for all targets. See [docs/PLAN.md](docs/PLAN.md) for decisions and progress.
