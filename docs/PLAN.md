@@ -105,5 +105,5 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 
 ## Release readiness (SOP §20)
 
-- [ ] **CD**: pull-based deploys (decision 27): CI publishes production images only after all checks; `deploy/prod/autodeploy.sh` + cron; production moved to `~/lifeos-prod`
+- [x] **CD**: pull-based deploys (decision 27): CI publishes production images only after all checks; `deploy/prod/autodeploy.sh` + cron every 5 min; production moved to `~/lifeos-prod`. Verified: first deploy in 29 s from CI images, idempotent re-run, rollback drill (simulated failed health check → previous release restored, failed commit not retried), old images pruned (current + previous kept), and this commit deployed itself via cron
 - [ ] Owner: GitHub App for production, LeetCode username, push enabled on the phone
