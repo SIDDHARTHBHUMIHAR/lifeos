@@ -23,3 +23,4 @@ next-env.d.ts
 # Local uploads
 backend/data/
 data/
+deploy/prod/backups/
