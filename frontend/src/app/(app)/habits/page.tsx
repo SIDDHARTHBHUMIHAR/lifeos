@@ -1,0 +1,208 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { ApiRequestError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { type Habit, habitApi } from "@/lib/habits";
+import { type Color, colorVar, colors, onColor, todayIn, weekdayNames } from "@/lib/tasks";
+
+const input =
+  "rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:focus:border-zinc-100";
+
+export default function HabitsPage() {
+  const { user } = useAuth();
+  const today = todayIn(user?.profile?.timezone);
+  const [habits, setHabits] = useState<Habit[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    habitApi.list().then(setHabits).catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  // Optimistic toggle: update the strip immediately, then take the server's recomputed stats.
+  async function toggle(h: Habit, day: string) {
+    const done = !h.recent_logs.includes(day);
+    setHabits((all) =>
+      all?.map((x) => (x.id === h.id ? { ...x, recent_logs: done ? [...x.recent_logs, day] : x.recent_logs.filter((d) => d !== day) } : x)) ?? null,
+    );
+    try {
+      const updated = await habitApi.setDone(h.id, day, done);
+      setHabits((all) => all?.map((x) => (x.id === h.id ? updated : x)) ?? null);
+    } catch {
+      load();
+    }
+  }
+
+  const due = habits?.filter((h) => h.stats.scheduled_today) ?? [];
+  const doneCount = due.filter((h) => h.stats.done_today).length;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Habits</h1>
+        {habits && habits.length > 0 && (
+          <p className="mt-1 text-sm text-zinc-500">
+            {doneCount} of {due.length} done today
+          </p>
+        )}
+      </div>
+
+      <NewHabitForm onCreated={load} />
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {habits?.length === 0 && <p className="text-sm text-zinc-500">No habits yet. Add your first one above.</p>}
+
+      <ul className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-900">
+        {habits?.map((h) => (
+          <HabitRow key={h.id} habit={h} today={today} onToggle={toggle} onChanged={load} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; today: string; onToggle: (h: Habit, day: string) => void; onChanged: () => void }) {
+  const days = lastDays(today, 7);
+  const scheduleText =
+    h.schedule === "daily"
+      ? "Every day"
+      : h.schedule === "weekdays"
+        ? h.weekdays.map((d) => weekdayNames[d]).join(", ")
+        : `${h.target_per_week}× per week · ${h.stats.this_week}/${h.target_per_week} this week`;
+  const streak = h.stats.current_streak;
+
+  return (
+    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 font-medium">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorVar(h.color) }} />
+          <span className="truncate">{h.name}</span>
+        </div>
+        <div className="mt-0.5 text-xs text-zinc-500">
+          {scheduleText} · {streak > 0 ? `${streak}-${h.stats.streak_unit} streak` : "no streak yet"} · {Math.round(h.stats.completion_30d * 100)}% last 30 days
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1" role="group" aria-label={`${h.name}, last 7 days`}>
+        {days.map((d) => {
+          const done = h.recent_logs.includes(d.iso);
+          const scheduled = h.schedule !== "weekdays" || h.weekdays.includes(d.weekday);
+          return (
+            <button
+              key={d.iso}
+              onClick={() => onToggle(h, d.iso)}
+              aria-pressed={done}
+              aria-label={`${d.label}${done ? ", done" : ""}`}
+              title={d.label}
+              className={`flex h-9 w-9 flex-col items-center justify-center rounded-lg border text-[10px] leading-tight ${
+                done ? "border-transparent" : "border-zinc-200 dark:border-zinc-800"
+              } ${!scheduled && !done ? "opacity-40" : ""} ${d.iso === today ? "ring-2 ring-zinc-900 ring-offset-1 dark:ring-zinc-100 dark:ring-offset-zinc-950" : ""}`}
+              style={done ? { background: colorVar(h.color), color: onColor(h.color) } : undefined}
+            >
+              <span>{weekdayNames[d.weekday][0]}</span>
+              <span className="font-medium">{d.day}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex gap-3 text-xs text-zinc-500 sm:w-28 sm:justify-end">
+        <button onClick={() => habitApi.update(h.id, { archived: true }).then(onChanged)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
+          Archive
+        </button>
+        <button
+          onClick={() => confirm(`Delete "${h.name}" and its history?`) && habitApi.remove(h.id).then(onChanged)}
+          className="hover:text-red-600"
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function NewHabitForm({ onCreated }: { onCreated: () => void }) {
+  const [name, setName] = useState("");
+  const [schedule, setSchedule] = useState<Habit["schedule"]>("daily");
+  const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
+  const [target, setTarget] = useState(3);
+  const [color, setColor] = useState<Color>("aqua");
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await habitApi.create({ name, color, schedule, ...(schedule === "weekdays" ? { weekdays } : {}), ...(schedule === "weekly" ? { target_per_week: target } : {}) });
+      setName("");
+      onCreated();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? Object.values((err.error.details as Record<string, string>) ?? {}).join("; ") || err.error.message : "Could not create");
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <div className="flex flex-wrap gap-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New habit, e.g. Read 20 pages" required className={`${input} min-w-0 flex-1`} />
+        <select value={schedule} onChange={(e) => setSchedule(e.target.value as Habit["schedule"])} className={input} aria-label="Schedule">
+          <option value="daily">Every day</option>
+          <option value="weekdays">On specific days</option>
+          <option value="weekly">Times per week</option>
+        </select>
+        {schedule === "weekly" && (
+          <label className="flex items-center gap-1 text-sm text-zinc-500">
+            <input type="number" min={1} max={7} value={target} onChange={(e) => setTarget(Number(e.target.value))} className={`${input} w-16`} />× / week
+          </label>
+        )}
+        <button className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">Add</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {schedule === "weekdays" && (
+          <div className="flex gap-1" role="group" aria-label="Days">
+            {weekdayNames.map((n, i) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={weekdays.includes(i)}
+                onClick={() => setWeekdays((w) => (w.includes(i) ? w.filter((d) => d !== i) : [...w, i]))}
+                className={`rounded-md border px-2 py-1 text-xs ${weekdays.includes(i) ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900" : "border-zinc-300 dark:border-zinc-700"}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex gap-1" role="radiogroup" aria-label="Color">
+          {colors.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={color === c}
+              aria-label={c}
+              onClick={() => setColor(c)}
+              className={`h-5 w-5 rounded-full border-2 ${color === c ? "border-zinc-900 dark:border-zinc-100" : "border-transparent"}`}
+              style={{ background: colorVar(c) }}
+            />
+          ))}
+        </div>
+      </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </form>
+  );
+}
+
+function lastDays(today: string, n: number) {
+  const end = new Date(today + "T00:00:00Z");
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(end);
+    d.setUTCDate(end.getUTCDate() - (n - 1 - i));
+    return {
+      iso: d.toISOString().slice(0, 10),
+      day: d.getUTCDate(),
+      weekday: d.getUTCDay(),
+      label: d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }),
+    };
+  });
+}

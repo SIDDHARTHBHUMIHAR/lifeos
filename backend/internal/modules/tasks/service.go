@@ -133,7 +133,7 @@ func (s *Service) spawnNext(ctx context.Context, tx *Store, done *Task) (*Task, 
 	next := &Task{
 		ID: uuid.New(), UserID: done.UserID, ProjectID: done.ProjectID, CategoryID: done.CategoryID,
 		Title: done.Title, Description: done.Description, Status: StatusTodo, Priority: done.Priority,
-		Tags: append(Tags{}, done.Tags...), DueDate: &Date{nextDate}, DueTime: done.DueTime,
+		Tags: append(Tags{}, done.Tags...), DueDate: &Date{Time: nextDate}, DueTime: done.DueTime,
 		Recurrence: &rec, SeriesID: done.SeriesID, Position: pos,
 	}
 	return next, tx.CreateTask(ctx, next)

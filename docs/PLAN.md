@@ -57,12 +57,12 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **2b. GitHub App**: connect flow + Sign in with GitHub (PKCE, browser-bound state), token refresh with rotation, sync of repos / languages / commits / PRs / issues / Actions runs / contribution calendar, rate-limit handling, revoke on disconnect. UI: GitHub button, Settings → Integrations, Developer page. Setup guide: `docs/github-app.md`
 - [x] **2c. LeetCode**: connect by username (validated), public GraphQL sync of profile / solved by difficulty / acceptance / calendar / recent accepted (difficulty looked up once per problem) / contests; manual entries that survive disconnect; streaks; UI on Developer + Integrations pages. Verified live against leetcode.com on 2026-12-12
 - [x] **2d. Developer analytics**: `developer_daily_stats` view, `GET /analytics/developer` (daily series, 12 weekly buckets, streaks, weekly consistency, this-vs-last week), activity heatmap + weekly bars (validated palette, hover tooltips, table views, dark mode), live dashboard widgets
-- [ ] Personal coding goals: arrives with the Goals module in Phase 3
+- [x] Personal coding goals: delivered as "coding" goals in Phase 3b
 
 ## Phase 3 – Productivity Modules
 
 - [x] **3.0 Frontend platform upgrade**: Next 16, ESLint 10 (native flat config), TypeScript 6.0, Node 24 LTS in Docker/CI; PostCSS override dropped (Next 16 ships a patched one)
 - [x] **3a. Tasks & projects**: tasks (priority, tags, category, due date/time in user timezone, recurrence with fixed schedule + series history), projects (colors, archive, delete moves tasks to Inbox), categories, filters/search/paging, stats + 30-day completion history. UI: list grouped by due date, drag-and-drop board, editor, projects page, dashboard widget
-- [ ] **3b. Goals & habits** (incl. personal coding goals)
+- [x] **3b. Goals & habits**: goals as milestones / numeric target / coding target (commits, problems solved, active days or contributions per week, month or date range, measured from `developer_daily_stats`); habits daily / on weekdays / N× per week with per-day logs in user timezone, streaks (days or weeks), 30-day completion, weekly target progress; Goals + Habits pages, dashboard widgets
 - [ ] **3c. Calendar**
 - [ ] **3d. Notifications & reminders**

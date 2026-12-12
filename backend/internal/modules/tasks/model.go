@@ -8,6 +8,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+
+	"github.com/siddharth/lifeos/backend/internal/platform/fields"
 )
 
 const (
@@ -29,10 +31,17 @@ var (
 	validColors = map[string]bool{"blue": true, "orange": true, "aqua": true, "yellow": true, "magenta": true, "green": true, "violet": true, "red": true}
 )
 
-// ValidationError maps JSON field names to problems, returned as a 422.
-type ValidationError map[string]string
+// Shared field types (see platform/fields).
+type (
+	Date            = fields.Date
+	TimeOfDay       = fields.TimeOfDay
+	Tags            = fields.Tags
+	ValidationError = fields.ValidationError
+)
 
-func (v ValidationError) Error() string { return "validation failed" }
+type Optional[T any] = fields.Optional[T]
+
+var ParseDate = fields.ParseDate
 
 type Project struct {
 	ID          uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`

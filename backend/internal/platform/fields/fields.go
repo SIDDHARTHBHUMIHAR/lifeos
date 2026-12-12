@@ -1,4 +1,6 @@
-package tasks
+// Package fields holds request/DB value types shared by modules: civil dates and times, text[]
+// arrays, PATCH-style optional fields and field-level validation errors.
+package fields
 
 import (
 	"database/sql/driver"
@@ -141,5 +143,33 @@ func (o *Optional[T]) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	o.Value = &v
+	return nil
+}
+
+// ValidationError maps JSON field names to problems; handlers return it as a 422.
+type ValidationError map[string]string
+
+func (v ValidationError) Error() string { return "validation failed" }
+
+// Ints maps a Go int slice to a Postgres smallint[]/int[] column.
+type Ints []int
+
+func (a Ints) Value() (driver.Value, error) {
+	parts := make([]string, len(a))
+	for i, v := range a {
+		parts[i] = fmt.Sprint(v)
+	}
+	return "{" + strings.Join(parts, ",") + "}", nil
+}
+
+func (a *Ints) Scan(src any) error {
+	var out []int
+	if err := pgtype.NewMap().SQLScanner(&out).Scan(src); err != nil {
+		return err
+	}
+	if out == nil {
+		out = []int{}
+	}
+	*a = out
 	return nil
 }

@@ -9,10 +9,11 @@ import { useAuth } from "@/lib/auth";
 import type { GitHubOverview } from "@/lib/github";
 import type { LeetCodeOverview } from "@/lib/leetcode";
 import { type TaskStats, taskApi } from "@/lib/tasks";
+import { type Goal, goalApi } from "@/lib/goals";
+import { type HabitSummary, habitApi } from "@/lib/habits";
 
 // Modules still to come (SOP §6.1).
 const upcoming = [
-  { title: "Habits", phase: "Phase 3" },
   { title: "Monthly expenses", phase: "Phase 4" },
 ];
 
@@ -22,6 +23,8 @@ export default function DashboardPage() {
   const [github, setGitHub] = useState<GitHubOverview | null>(null);
   const [leetcode, setLeetCode] = useState<LeetCodeOverview | null>(null);
   const [tasks, setTasks] = useState<TaskStats | null>(null);
+  const [habits, setHabits] = useState<HabitSummary | null>(null);
+  const [goals, setGoals] = useState<Goal[] | null>(null);
 
   useEffect(() => {
     // Each widget loads on its own: one failing integration must not blank the dashboard.
@@ -32,6 +35,8 @@ export default function DashboardPage() {
       .catch(() => setGitHub(null));
     api<LeetCodeOverview>("/leetcode/overview").then(setLeetCode).catch(() => setLeetCode(null));
     taskApi.stats().then(setTasks).catch(() => setTasks(null));
+    habitApi.summary().then(setHabits).catch(() => setHabits(null));
+    goalApi.list().then((g) => setGoals(g.filter((x) => x.status === "active"))).catch(() => setGoals(null));
   }, []);
 
   return (
@@ -58,6 +63,47 @@ export default function DashboardPage() {
                 {tasks.open} open · {tasks.completed_7d} done this week
               </Sub>
             </>
+          ) : (
+            <Sub>Loading…</Sub>
+          )}
+        </Widget>
+
+        <Widget title="Habits" href="/habits">
+          {habits ? (
+            habits.habits === 0 ? (
+              <Sub>Start tracking a habit →</Sub>
+            ) : (
+              <>
+                <Big>
+                  {habits.done_today}/{habits.due_today} today
+                </Big>
+                <Sub>{habits.due_today - habits.done_today === 0 ? "All done for today" : `${habits.due_today - habits.done_today} still to do`}</Sub>
+              </>
+            )
+          ) : (
+            <Sub>Loading…</Sub>
+          )}
+        </Widget>
+
+        <Widget title="Goals" href="/goals">
+          {goals ? (
+            goals.length === 0 ? (
+              <Sub>Set your first goal →</Sub>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {goals.slice(0, 3).map((g) => (
+                  <div key={g.id}>
+                    <div className="flex justify-between text-xs">
+                      <span className="truncate">{g.title}</span>
+                      <span className="tabular-nums text-zinc-500">{Math.round(g.progress.ratio * 100)}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                      <div className="h-full rounded-full" style={{ width: `${g.progress.ratio * 100}%`, background: `var(--cat-${g.color})` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : (
             <Sub>Loading…</Sub>
           )}

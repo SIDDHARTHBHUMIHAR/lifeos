@@ -63,6 +63,9 @@ export const colors: Color[] = ["blue", "orange", "aqua", "yellow", "magenta", "
 
 export const colorVar = (c: Color | undefined) => `var(--cat-${c ?? "blue"})`;
 
+// Text on a filled palette color: the lighter hues fall below 3:1 against white, so use dark ink.
+export const onColor = (c: Color) => (c === "yellow" || c === "aqua" || c === "magenta" ? "#0b0b0b" : "#ffffff");
+
 export const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // "Today" in the user's timezone, as YYYY-MM-DD.

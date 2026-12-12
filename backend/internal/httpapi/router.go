@@ -14,6 +14,8 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/analytics"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
+	"github.com/siddharth/lifeos/backend/internal/modules/goals"
+	"github.com/siddharth/lifeos/backend/internal/modules/habits"
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
@@ -76,6 +78,8 @@ func NewRouter(d Deps) *gin.Engine {
 
 	analytics.NewHandler(analytics.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
 	tasks.NewHandler(tasks.NewService(tasks.NewStore(d.DB))).RegisterRoutes(v1, requireAuth)
+	goals.NewHandler(goals.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
+	habits.NewHandler(habits.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
 
 	// Which sign-in methods the login page should offer.
 	v1.GET("/auth/providers", func(c *gin.Context) {
