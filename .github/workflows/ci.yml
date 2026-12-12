@@ -121,7 +121,7 @@ jobs:
           tags: |
             type=sha,format=long,prefix=sha-
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.component }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
