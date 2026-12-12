@@ -50,5 +50,5 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 
 - [x] **2a. Integration foundation**: encrypted credentials, `integrations` / `sync_history` / `oauth_accounts`, provider interface, worker binary (asynq) with retries, backoff, rate-limit-aware delays and dead-letter archive, 5-minute scheduler, per-integration dedup. API: list, get, history, sync now, disconnect
 - [x] **2b. GitHub App**: connect flow + Sign in with GitHub (PKCE, browser-bound state), token refresh with rotation, sync of repos / languages / commits / PRs / issues / Actions runs / contribution calendar, rate-limit handling, revoke on disconnect. UI: GitHub button, Settings → Integrations, Developer page. Setup guide: `docs/github-app.md`
-- [ ] **2c. LeetCode**: connect by username, GraphQL sync (solved counts, calendar, recent AC, contests), manual entry
+- [x] **2c. LeetCode**: connect by username (validated), public GraphQL sync of profile / solved by difficulty / acceptance / calendar / recent accepted (difficulty looked up once per problem) / contests; manual entries that survive disconnect; streaks; UI on Developer + Integrations pages. Verified live against leetcode.com on 2026-12-12
 - [ ] **2d. Developer analytics**: `developer_daily_stats`, activity heatmap, dashboard widgets

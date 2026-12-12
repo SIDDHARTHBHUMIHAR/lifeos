@@ -15,6 +15,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
 	"github.com/siddharth/lifeos/backend/internal/modules/health"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/ratelimit"
@@ -67,6 +68,9 @@ func NewRouter(d Deps) *gin.Engine {
 	integrationsSvc := integrations.NewService(integrations.NewRepository(d.DB), integrations.NewRegistry(d.Providers...),
 		d.Keyring, d.Queue, d.Redis, d.Log, d.Config.SyncInterval)
 	integrations.NewHandler(integrationsSvc, limiter).RegisterRoutes(v1, requireAuth)
+
+	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
+	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)
 
 	// Which sign-in methods the login page should offer.
 	v1.GET("/auth/providers", func(c *gin.Context) {

@@ -90,6 +90,7 @@ function ProviderCard({ status, onChange }: { status: ProviderStatus; onChange: 
           </a>
         )}
       </div>
+      {!status.connected && status.provider === "leetcode" && <LeetCodeConnect onDone={onChange} />}
 
       {integ && (
         <>
@@ -108,11 +109,11 @@ function ProviderCard({ status, onChange }: { status: ProviderStatus; onChange: 
           )}
 
           <div className="mt-4 flex flex-wrap gap-2">
-            {integ.status === "reauth_required" ? (
+            {integ.status === "reauth_required" && status.provider === "github" ? (
               <a href={githubConnectURL} className={primaryButton}>
                 Reconnect
               </a>
-            ) : (
+            ) : integ.status === "reauth_required" ? null : (
               <button
                 disabled={busy}
                 className={secondaryButton}
@@ -135,10 +136,52 @@ function ProviderCard({ status, onChange }: { status: ProviderStatus; onChange: 
             </button>
           </div>
           {message && <p className="mt-2 text-sm text-zinc-500">{message}</p>}
+          {integ.status === "reauth_required" && status.provider === "leetcode" && <LeetCodeConnect onDone={onChange} />}
           <SyncHistory provider={status.provider} integration={integ} />
         </>
       )}
     </section>
+  );
+}
+
+function LeetCodeConnect({ onDone }: { onDone: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const username = String(new FormData(e.currentTarget).get("username")).trim();
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/integrations/leetcode/connect", { method: "POST", body: JSON.stringify({ username }) });
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.error.message : "Could not connect.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <input
+          name="username"
+          required
+          placeholder="LeetCode username"
+          autoComplete="off"
+          className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:focus:border-zinc-100"
+        />
+        <button disabled={busy} className={primaryButton}>
+          {busy ? "Checking…" : "Connect"}
+        </button>
+      </div>
+      <p className="text-xs text-zinc-500">
+        Reads your public profile only. No password needed. You can also log problems manually on the Developer page.
+      </p>
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </form>
   );
 }
 

@@ -58,6 +58,12 @@ func describe(fe validator.FieldError) string {
 		return "must be at most " + fe.Param() + " characters"
 	case "timezone":
 		return "must be a valid IANA timezone"
+	case "oneof":
+		return "must be one of: " + strings.ReplaceAll(fe.Param(), " ", ", ")
+	case "url":
+		return "must be a valid URL"
+	case "leetcode_username":
+		return "may contain only letters, digits, - and _"
 	default:
 		return "is invalid"
 	}

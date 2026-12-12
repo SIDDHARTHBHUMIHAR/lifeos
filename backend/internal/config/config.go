@@ -28,6 +28,13 @@ type Config struct {
 	// FrontendURL is where browser redirects (e.g. after OAuth) land.
 	FrontendURL string
 	GitHub      GitHubConfig
+	LeetCode    LeetCodeConfig
+}
+
+// LeetCodeConfig controls public-profile sync. Manual entry is always available.
+type LeetCodeConfig struct {
+	SyncEnabled bool
+	GraphQLURL  string
 }
 
 // GitHubConfig configures the LifeOS GitHub App. Leaving ClientID empty disables GitHub.
@@ -107,6 +114,10 @@ func Load() (*Config, error) {
 		CallbackURL:  getEnv("GITHUB_APP_CALLBACK_URL", "http://localhost:8000/api/v1/auth/github/callback"),
 		APIBaseURL:   strings.TrimRight(getEnv("GITHUB_API_URL", "https://api.github.com"), "/"),
 		OAuthBaseURL: strings.TrimRight(getEnv("GITHUB_OAUTH_URL", "https://github.com"), "/"),
+	}
+	cfg.LeetCode = LeetCodeConfig{
+		SyncEnabled: getEnvBool("LEETCODE_SYNC_ENABLED", true),
+		GraphQLURL:  getEnv("LEETCODE_GRAPHQL_URL", "https://leetcode.com/graphql"),
 	}
 
 	if cfg.EncryptionKeys == "" {
