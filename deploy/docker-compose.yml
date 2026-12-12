@@ -65,6 +65,7 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-https://api.groq.com/openai/v1}
       AI_MODEL: ${AI_MODEL:-openai/gpt-oss-120b}
       AI_API_KEY: ${AI_API_KEY:-}
+      AI_REASONING_EFFORT: ${AI_REASONING_EFFORT-low}
       AI_MESSAGES_PER_MINUTE: ${AI_MESSAGES_PER_MINUTE:-4}
       AI_MESSAGES_PER_DAY: ${AI_MESSAGES_PER_DAY:-150}
     volumes:

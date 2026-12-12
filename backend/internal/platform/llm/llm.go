@@ -19,6 +19,9 @@ import (
 var (
 	ErrNotConfigured = errors.New("llm: no AI provider is configured")
 	ErrUnavailable   = errors.New("llm: provider unavailable")
+	// ErrIncomplete means the model hit the token limit before writing an answer (reasoning
+	// models can spend the whole budget thinking).
+	ErrIncomplete = errors.New("llm: the model ran out of tokens before answering")
 )
 
 // RateLimitedError is returned on HTTP 429; RetryAfter is 0 when the provider didn't say.
@@ -36,6 +39,9 @@ type Config struct {
 	// MaxRateWait is how long Chat may wait out a 429 before giving up. Free tiers limit tokens
 	// per minute and usually ask for a pause of a few seconds.
 	MaxRateWait time.Duration
+	// ReasoningEffort ("low", "medium", "high") is sent to reasoning models such as gpt-oss;
+	// empty leaves it out for providers/models that don't accept it.
+	ReasoningEffort string
 }
 
 func (c Config) Enabled() bool { return c.BaseURL != "" && c.Model != "" }
@@ -114,6 +120,9 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (*R
 		"messages":    messages,
 		"max_tokens":  c.cfg.MaxTokens,
 		"temperature": c.cfg.Temperature,
+	}
+	if c.cfg.ReasoningEffort != "" {
+		body["reasoning_effort"] = c.cfg.ReasoningEffort
 	}
 	if len(tools) > 0 {
 		body["tools"] = tools
@@ -198,7 +207,11 @@ func (c *Client) do(ctx context.Context, payload []byte) (*Response, error) {
 	if err := json.Unmarshal(raw, &out); err != nil || len(out.Choices) == 0 {
 		return nil, fmt.Errorf("%w: malformed response", ErrUnavailable)
 	}
-	return &Response{Message: out.Choices[0].Message, FinishReason: out.Choices[0].FinishReason, Usage: out.Usage}, nil
+	choice := out.Choices[0]
+	if choice.FinishReason == "length" && strings.TrimSpace(choice.Message.Content) == "" && len(choice.Message.ToolCalls) == 0 {
+		return nil, ErrIncomplete
+	}
+	return &Response{Message: choice.Message, FinishReason: choice.FinishReason, Usage: out.Usage}, nil
 }
 
 func truncate(s string, n int) string {

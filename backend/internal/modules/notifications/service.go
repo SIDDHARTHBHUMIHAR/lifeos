@@ -38,6 +38,7 @@ var kinds = []Kind{
 	{notify.KindIntegrationError, "Integrations that need attention", true, true},
 	{notify.KindBudgetAlert, "Budget at 80% / exceeded", true, false},
 	{notify.KindSubscriptionRenewal, "Upcoming subscription renewals", true, true},
+	{notify.KindWeeklyReport, "Weekly AI report", true, true},
 }
 
 type Notification struct {

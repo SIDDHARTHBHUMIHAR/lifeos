@@ -14,7 +14,31 @@ export type Action = {
 };
 export type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 export type ConversationDetail = Conversation & { messages: ChatMessage[]; pending_actions: Action[] };
-export type AISettings = { enabled: boolean; allowed_modules: string[] };
+export type AISettings = { enabled: boolean; allowed_modules: string[]; weekly_report: boolean };
+export type Report = {
+  id: string;
+  kind: "weekly";
+  period_start: string;
+  period_end: string;
+  note_id: string | null;
+  ai_summary: boolean;
+  complete: boolean;
+  updated_at: string;
+};
+
+// One-click requests. The prompt is what's sent; ask= links (e.g. from the dashboard) use the key.
+export const quickActions = {
+  plan: {
+    label: "Plan my day",
+    prompt: "Plan my day: check today's agenda, overdue tasks and habits, then give me a short time-blocked plan for the rest of today, most important first.",
+  },
+  spending: {
+    label: "Analyze my spending",
+    prompt:
+      "Analyze my spending: compare this month with last month and with my budgets, point out the biggest categories and anything unusual, and suggest 2–3 concrete ways to save.",
+  },
+} as const;
+export type QuickAction = keyof typeof quickActions;
 export type AIStatus = { configured: boolean; model: string; daily_limit: number };
 
 export const toolLabels: Record<string, string> = {
@@ -43,4 +67,6 @@ export const assistantApi = {
   decide: (id: string, approve: boolean) =>
     api<{ action: Action; message: ChatMessage | null }>(`/ai/actions/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),
   actions: () => api<Action[]>("/ai/actions?limit=50"),
+  reports: () => api<Report[]>("/ai/reports"),
+  generateReport: () => api<Report>("/ai/reports/weekly", { method: "POST" }),
 };

@@ -44,6 +44,7 @@ type Settings struct {
 	UserID         uuid.UUID   `gorm:"type:uuid;primaryKey" json:"-"`
 	Enabled        bool        `json:"enabled"`
 	AllowedModules fields.Tags `gorm:"type:text[]" json:"allowed_modules"`
+	WeeklyReport   bool        `json:"weekly_report"`
 	UpdatedAt      time.Time   `json:"-"`
 }
 
@@ -139,8 +140,12 @@ func NewService(db *gorm.DB, client *llm.Client, tools []Tool, limiter *ratelimi
 // --- settings ---
 
 func (s *Service) Settings(ctx context.Context, userID uuid.UUID) (*Settings, error) {
-	st := &Settings{UserID: userID, Enabled: true, AllowedModules: fields.Tags(AllModules)}
-	err := s.db.WithContext(ctx).Where("user_id = ?", userID).First(st).Error
+	return loadSettings(ctx, s.db, userID)
+}
+
+func loadSettings(ctx context.Context, db *gorm.DB, userID uuid.UUID) (*Settings, error) {
+	st := &Settings{UserID: userID, Enabled: true, AllowedModules: fields.Tags(AllModules), WeeklyReport: true}
+	err := db.WithContext(ctx).Where("user_id = ?", userID).First(st).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return st, nil
 	}
@@ -150,6 +155,7 @@ func (s *Service) Settings(ctx context.Context, userID uuid.UUID) (*Settings, er
 type SettingsInput struct {
 	Enabled        *bool    `json:"enabled"`
 	AllowedModules []string `json:"allowed_modules"`
+	WeeklyReport   *bool    `json:"weekly_report"`
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, userID uuid.UUID, in SettingsInput) (*Settings, error) {
@@ -159,6 +165,9 @@ func (s *Service) UpdateSettings(ctx context.Context, userID uuid.UUID, in Setti
 	}
 	if in.Enabled != nil {
 		st.Enabled = *in.Enabled
+	}
+	if in.WeeklyReport != nil {
+		st.WeeklyReport = *in.WeeklyReport
 	}
 	if in.AllowedModules != nil {
 		mods := fields.Tags{}
@@ -269,12 +278,8 @@ func (s *Service) Send(ctx context.Context, userID, convID uuid.UUID, text strin
 	if err != nil {
 		return nil, err
 	}
-	// Quotas protect the provider's free tier: a burst limit and a daily cap per user.
-	if ok, retry := s.limiter.Allow(ctx, "ai-minute:"+userID.String(), s.limits.PerMinute, time.Minute); !ok {
-		return nil, &llm.RateLimitedError{RetryAfter: retry}
-	}
-	if ok, _ := s.limiter.Allow(ctx, "ai-day:"+userID.String()+":"+time.Now().UTC().Format(time.DateOnly), s.limits.PerDay, 24*time.Hour); !ok {
-		return nil, ErrDailyLimit
+	if err := s.charge(ctx, userID); err != nil {
+		return nil, err
 	}
 
 	env, err := s.env(ctx, userID)
@@ -345,6 +350,32 @@ func (s *Service) Send(ctx context.Context, userID, convID uuid.UUID, text strin
 	}
 	s.db.WithContext(ctx).Model(conv).Update("updated_at", time.Now().UTC())
 	return res, nil
+}
+
+// charge applies the per-user quotas that protect the provider's free tier: a burst limit and a
+// daily cap. Chat messages and on-demand reports share them.
+func (s *Service) charge(ctx context.Context, userID uuid.UUID) error {
+	if ok, retry := s.limiter.Allow(ctx, "ai-minute:"+userID.String(), s.limits.PerMinute, time.Minute); !ok {
+		return &llm.RateLimitedError{RetryAfter: retry}
+	}
+	if ok, _ := s.limiter.Allow(ctx, "ai-day:"+userID.String()+":"+time.Now().UTC().Format(time.DateOnly), s.limits.PerDay, 24*time.Hour); !ok {
+		return ErrDailyLimit
+	}
+	return nil
+}
+
+// GenerateReport writes this week's report so far, on request.
+func (s *Service) GenerateReport(ctx context.Context, r *Reporter, userID uuid.UUID) (*Report, error) {
+	if s.llm.Enabled() {
+		if err := s.charge(ctx, userID); err != nil {
+			return nil, err
+		}
+	}
+	env, err := s.env(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return r.Generate(ctx, userID, env.Today, false, false)
 }
 
 // runTool checks permissions, records the call, and either runs it (reads) or parks it for the
@@ -540,10 +571,14 @@ func (s *Service) history(ctx context.Context, convID uuid.UUID) ([]llm.Message,
 }
 
 func (s *Service) env(ctx context.Context, userID uuid.UUID) (*ToolEnv, error) {
+	return loadEnv(ctx, s.db, userID)
+}
+
+func loadEnv(ctx context.Context, db *gorm.DB, userID uuid.UUID) (*ToolEnv, error) {
 	var p struct {
 		Timezone, Currency, DisplayName string
 	}
-	if err := s.db.WithContext(ctx).Raw(`SELECT p.timezone, p.currency, u.display_name FROM users u
+	if err := db.WithContext(ctx).Raw(`SELECT p.timezone, p.currency, u.display_name FROM users u
 		JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ?`, userID).Scan(&p).Error; err != nil {
 		return nil, err
 	}

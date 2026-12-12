@@ -144,10 +144,12 @@ func NewRouter(d Deps) *gin.Engine {
 	})
 	aiClient := d.LLM
 	if aiClient == nil && d.Config.AI.Enabled() {
-		aiClient = llm.New(llm.Config{BaseURL: d.Config.AI.BaseURL, APIKey: d.Config.AI.APIKey, Model: d.Config.AI.Model, Temperature: 0.2})
+		aiClient = llm.New(llm.Config{BaseURL: d.Config.AI.BaseURL, APIKey: d.Config.AI.APIKey, Model: d.Config.AI.Model, Temperature: 0.2, ReasoningEffort: d.Config.AI.ReasoningEffort})
 	}
-	assistant.NewHandler(assistant.NewService(d.DB, aiClient, aiTools, limiter,
-		assistant.Limits{PerMinute: d.Config.AI.MessagesPerMin, PerDay: d.Config.AI.MessagesPerDay}, d.Log)).RegisterRoutes(v1, requireAuth)
+	assistant.NewHandler(
+		assistant.NewService(d.DB, aiClient, aiTools, limiter, assistant.Limits{PerMinute: d.Config.AI.MessagesPerMin, PerDay: d.Config.AI.MessagesPerDay}, d.Log),
+		assistant.NewReporter(d.DB, aiClient, knowledgeSvc, notificationsSvc, d.Log),
+	).RegisterRoutes(v1, requireAuth)
 
 	return r
 }

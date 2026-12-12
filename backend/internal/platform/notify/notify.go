@@ -16,6 +16,7 @@ const (
 	KindIntegrationError    = "integration_error"
 	KindBudgetAlert         = "budget_alert"
 	KindSubscriptionRenewal = "subscription_renewal"
+	KindWeeklyReport        = "weekly_report"
 	KindTest                = "test"
 )
 

@@ -13,12 +13,15 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/siddharth/lifeos/backend/internal/config"
+	"github.com/siddharth/lifeos/backend/internal/modules/assistant"
 	"github.com/siddharth/lifeos/backend/internal/modules/finance"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
+	"github.com/siddharth/lifeos/backend/internal/platform/llm"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/providers"
@@ -78,6 +81,12 @@ func run() error {
 	mux.HandleFunc(notifications.TypeDigest, notificationsSvc.HandleDigest)
 	financeSvc := finance.NewService(db, notificationsSvc)
 	mux.HandleFunc(finance.TypeRenewals, financeSvc.HandleRenewals)
+	var aiClient *llm.Client
+	if cfg.AI.Enabled() {
+		aiClient = llm.New(llm.Config{BaseURL: cfg.AI.BaseURL, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, Temperature: 0.3, ReasoningEffort: cfg.AI.ReasoningEffort})
+	}
+	reporter := assistant.NewReporter(db, aiClient, knowledge.NewService(db), notificationsSvc, log)
+	mux.HandleFunc(assistant.TypeWeeklyReports, reporter.HandleWeeklyReports)
 
 	server := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:     cfg.WorkerConcurrency,
@@ -98,7 +107,7 @@ func run() error {
 	}
 
 	// Reminders are checked every minute; digests hourly (each user picks their local hour).
-	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals} {
+	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals, "10 * * * *": assistant.TypeWeeklyReports} {
 		if _, err := scheduler.Register(spec, asynq.NewTask(task, nil), asynq.Unique(50*time.Second), asynq.MaxRetry(1)); err != nil {
 			return err
 		}

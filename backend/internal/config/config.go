@@ -37,11 +37,13 @@ type Config struct {
 // AIConfig selects an OpenAI-compatible chat-completions provider (decision 23). Groq's free
 // tier by default; leave AI_API_KEY empty to disable the assistant.
 type AIConfig struct {
-	BaseURL        string
-	APIKey         string
-	Model          string
-	MessagesPerMin int
-	MessagesPerDay int
+	BaseURL string
+	APIKey  string
+	Model   string
+	// ReasoningEffort is sent to reasoning models (gpt-oss); empty for models without it.
+	ReasoningEffort string
+	MessagesPerMin  int
+	MessagesPerDay  int
 }
 
 func (a AIConfig) Enabled() bool {
@@ -166,11 +168,14 @@ func Load() (*Config, error) {
 		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
 	}
 	cfg.AI = AIConfig{
-		BaseURL:        strings.TrimRight(getEnv("AI_BASE_URL", "https://api.groq.com/openai/v1"), "/"),
-		APIKey:         os.Getenv("AI_API_KEY"),
-		Model:          getEnv("AI_MODEL", "openai/gpt-oss-120b"),
-		MessagesPerMin: getEnvInt("AI_MESSAGES_PER_MINUTE", 4),
-		MessagesPerDay: getEnvInt("AI_MESSAGES_PER_DAY", 150),
+		BaseURL: strings.TrimRight(getEnv("AI_BASE_URL", "https://api.groq.com/openai/v1"), "/"),
+		APIKey:  os.Getenv("AI_API_KEY"),
+		Model:   getEnv("AI_MODEL", "openai/gpt-oss-120b"),
+		// gpt-oss thinks before answering; "low" keeps it inside the token budget and the free
+		// tier's tokens-per-minute.
+		ReasoningEffort: getEnvRaw("AI_REASONING_EFFORT", "low"),
+		MessagesPerMin:  getEnvInt("AI_MESSAGES_PER_MINUTE", 4),
+		MessagesPerDay:  getEnvInt("AI_MESSAGES_PER_DAY", 150),
 	}
 	cfg.LeetCode = LeetCodeConfig{
 		SyncEnabled: getEnvBool("LEETCODE_SYNC_ENABLED", true),
@@ -193,6 +198,14 @@ func (c *Config) IsProduction() bool { return c.Env == "production" }
 
 func getEnv(key, fallback string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v
+	}
+	return fallback
+}
+
+// getEnvRaw is getEnv where a variable that is set but empty means "empty", not the fallback.
+func getEnvRaw(key, fallback string) string {
+	if v, ok := os.LookupEnv(key); ok {
 		return v
 	}
 	return fallback

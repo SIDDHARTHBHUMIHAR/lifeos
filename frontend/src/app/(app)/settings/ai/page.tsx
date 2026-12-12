@@ -50,6 +50,20 @@ export default function AISettingsPage() {
             <input type="checkbox" checked={settings.enabled} onChange={() => save({ enabled: !settings.enabled })} className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100" />
             Assistant enabled
           </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={settings.weekly_report}
+              onChange={() => save({ weekly_report: !settings.weekly_report })}
+              className="mt-0.5 h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
+            />
+            <span>
+              <span className="font-medium">Weekly report</span>
+              <span className="block text-xs text-zinc-500">
+                Every Sunday at 18:00 your time, a review of the week is saved to your notes. Choose whether it&apos;s also emailed under Settings → Notifications.
+              </span>
+            </span>
+          </label>
           <section>
             <h2 className="text-sm font-medium">What the assistant may read</h2>
             <p className="mt-1 text-xs text-zinc-500">

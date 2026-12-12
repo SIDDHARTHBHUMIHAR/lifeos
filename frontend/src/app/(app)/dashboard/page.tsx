@@ -12,6 +12,7 @@ import { type TaskStats, taskApi } from "@/lib/tasks";
 import { type FinanceSummary, financeApi, formatMoney } from "@/lib/finance";
 import { type Goal, goalApi } from "@/lib/goals";
 import { type HabitSummary, habitApi } from "@/lib/habits";
+import { type QuickAction, quickActions } from "@/lib/assistant";
 
 // Modules still to come (SOP §6.1).
 const upcoming: { title: string; phase: string }[] = [];
@@ -168,6 +169,20 @@ export default function DashboardPage() {
           )}
         </Widget>
 
+        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <div className="text-sm font-medium">Assistant</div>
+          <div className="mt-3 flex flex-col gap-2">
+            {(Object.keys(quickActions) as QuickAction[]).map((k) => (
+              <Link
+                key={k}
+                href={`/assistant?ask=${k}`}
+                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-center text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              >
+                {quickActions[k].label}
+              </Link>
+            ))}
+          </div>
+        </div>
         {upcoming.map((w) => (
           <div key={w.title} className="rounded-xl border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
             <div className="text-sm font-medium">{w.title}</div>

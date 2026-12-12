@@ -17,11 +17,12 @@ import (
 )
 
 type Handler struct {
-	svc *Service
+	svc      *Service
+	reporter *Reporter
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc *Service, reporter *Reporter) *Handler {
+	return &Handler{svc: svc, reporter: reporter}
 }
 
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFunc) {
@@ -35,6 +36,8 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFun
 	g.DELETE("/conversations/:id", h.DeleteConversation)
 	g.POST("/conversations/:id/messages", h.Send)
 	g.GET("/actions", h.ListActions)
+	g.GET("/reports", h.ListReports)
+	g.POST("/reports/weekly", h.GenerateReport)
 	g.POST("/actions/:id/approve", func(c *gin.Context) { h.decide(c, true) })
 	g.POST("/actions/:id/reject", func(c *gin.Context) { h.decide(c, false) })
 }
@@ -107,6 +110,17 @@ func (h *Handler) ListActions(c *gin.Context) {
 	reply(c, list, err)
 }
 
+func (h *Handler) ListReports(c *gin.Context) {
+	list, err := h.reporter.Reports(c.Request.Context(), authctx.UserID(c))
+	reply(c, list, err)
+}
+
+func (h *Handler) GenerateReport(c *gin.Context) {
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(2 * time.Minute))
+	rep, err := h.svc.GenerateReport(c.Request.Context(), h.reporter, authctx.UserID(c))
+	reply(c, rep, err)
+}
+
 func (h *Handler) decide(c *gin.Context, approve bool) {
 	id, ok := pathID(c)
 	if !ok {
@@ -145,6 +159,8 @@ func fail(c *gin.Context, err error) {
 			c.Header("Retry-After", strconv.Itoa(int(rl.RetryAfter/time.Second)+1))
 		}
 		response.Error(c, http.StatusTooManyRequests, "rate_limited", "the AI is busy (rate limit). Try again in a minute.", nil)
+	case errors.Is(err, llm.ErrIncomplete):
+		response.Error(c, http.StatusBadGateway, "ai_incomplete", "the AI ran out of room before answering. Try a shorter or more specific question.", nil)
 	case errors.Is(err, llm.ErrUnavailable):
 		response.Error(c, http.StatusBadGateway, "ai_unavailable", "the AI provider didn't respond. Try again shortly.", nil)
 	default:
