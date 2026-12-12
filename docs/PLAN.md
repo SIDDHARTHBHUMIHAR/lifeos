@@ -21,6 +21,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 13 | 2026-12-12 | `sync_history` records every sync attempt. No `sync_jobs` table: the scheduler derives due work from `integrations.last_sync_started_at` | One source of truth for "when did this last sync". |
 | 14 | 2026-12-12 | Integration tokens are sealed with AES-256-GCM in the app (key ring in `ENCRYPTION_KEYS`, integration ID as AAD) | DB dumps and backups never contain usable tokens. Rotation means prepending a key. |
 | 15 | 2026-12-12 | `developer_daily_stats` is a SQL **view** over synced GitHub/LeetCode data and manual entries, not a table | It can never drift from its sources and needs no recompute hooks. It can become a materialized view if it ever gets slow. |
+| 16 | 2026-12-12 | Frontend on Next 16 / React 19.3 / ESLint 10 / TypeScript 6.0 / Node 24 LTS (`frontend/.nvmrc`). TypeScript 7 deferred | `eslint-config-next` 16 caps TypeScript below 6.1. Node 20 reached end of life in April 2026. |
 
 ## Conventions
 
@@ -54,3 +55,11 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **2c. LeetCode**: connect by username (validated), public GraphQL sync of profile / solved by difficulty / acceptance / calendar / recent accepted (difficulty looked up once per problem) / contests; manual entries that survive disconnect; streaks; UI on Developer + Integrations pages. Verified live against leetcode.com on 2026-12-12
 - [x] **2d. Developer analytics**: `developer_daily_stats` view, `GET /analytics/developer` (daily series, 12 weekly buckets, streaks, weekly consistency, this-vs-last week), activity heatmap + weekly bars (validated palette, hover tooltips, table views, dark mode), live dashboard widgets
 - [ ] Personal coding goals: arrives with the Goals module in Phase 3
+
+## Phase 3 – Productivity Modules
+
+- [x] **3.0 Frontend platform upgrade**: Next 16, ESLint 10 (native flat config), TypeScript 6.0, Node 24 LTS in Docker/CI; PostCSS override dropped (Next 16 ships a patched one)
+- [ ] **3a. Tasks & projects**
+- [ ] **3b. Goals & habits** (incl. personal coding goals)
+- [ ] **3c. Calendar**
+- [ ] **3d. Notifications & reminders**

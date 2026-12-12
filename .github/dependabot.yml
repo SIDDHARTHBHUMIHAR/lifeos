@@ -11,6 +11,10 @@ updates:
     schedule: { interval: weekly }
     groups:
       npm-deps: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # eslint-config-next 16 supports TypeScript < 6.1; revisit when it allows 7.
+      - dependency-name: typescript
+        versions: [">=7"]
 
   - package-ecosystem: github-actions
     directory: /
