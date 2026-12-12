@@ -10,14 +10,14 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 2 | 2026-12-12 | Server-side sessions (opaque token in `HttpOnly` cookie, session row in Postgres, cached in Redis) instead of JWT | Instant revocation, "log out all devices", matches the SOP's `sessions` table. |
 | 3 | 2026-12-12 | Email + password login first. "Sign in with GitHub" arrives with the GitHub integration in Phase 2 | Keeps Phase 1 small. The GitHub OAuth app is needed in Phase 2 anyway. |
 | 4 | 2026-12-12 | SQL migrations with goose (embedded). GORM is used for queries only, never `AutoMigrate` | Reviewable, reversible schema changes. |
-| 5 | 2026-12-12 | Go 1.22 (the installed toolchain). Dependencies pinned to versions that support it | Upgrade to a current Go release later as its own change. |
+| 5 | 2026-12-12 | Go **1.27.5** pinned in `go.mod`. The `go` command downloads that toolchain automatically (`GOTOOLCHAIN=auto`), so the system Go does not matter. CI and the Dockerfile follow `go.mod` | Upgraded from the system Go 1.22 (out of support). govulncheck now blocks CI. |
 | 6 | 2026-12-12 | Local ports: API 8000, Postgres 5433, Redis 6379, web 3000 | 8080 (Jenkins) and 5432 (host Postgres) are already in use. |
 | 7 | 2026-12-12 | CSRF defence = SameSite=Lax cookie + server-side Origin allowlist on writes (no CSRF token) | Web and API are same-site; avoids token plumbing. Revisit if they ever become cross-site. |
 | 8 | 2026-12-12 | Register returns 409 for an existing email | Unavoidable without email verification. Login responses never reveal whether an account exists. |
 | 9 | 2026-12-12 | GitHub via a **GitHub App** (user-to-server tokens, read-only permissions, expiring + refresh tokens), not an OAuth App | Least privilege. An OAuth App needs the `repo` scope (full write) to read private repos. |
 | 10 | 2026-12-12 | LeetCode via its public GraphQL endpoint by username (no credentials), with manual entry as fallback | No official API. Public profile data only, so nothing sensitive is stored. Manual entry keeps the feature alive if the endpoint changes. |
 | 11 | 2026-12-12 | "Sign in with GitHub" never auto-links to an existing account by email | LifeOS does not verify emails, so auto-linking would allow pre-account takeover. Users link GitHub from settings while logged in. |
-| 12 | 2026-12-12 | Background jobs use asynq (Redis): retries with backoff, archive as dead-letter queue, cron scheduler | Covers SOP §10 without writing a queue. Works with Go 1.22. |
+| 12 | 2026-12-12 | Background jobs use asynq (Redis): retries with backoff, archive as dead-letter queue, cron scheduler | Covers SOP §10 without writing a queue. |
 | 13 | 2026-12-12 | `sync_history` records every sync attempt. No `sync_jobs` table: the scheduler derives due work from `integrations.last_sync_started_at` | One source of truth for "when did this last sync". |
 | 14 | 2026-12-12 | Integration tokens are sealed with AES-256-GCM in the app (key ring in `ENCRYPTION_KEYS`, integration ID as AAD) | DB dumps and backups never contain usable tokens. Rotation means prepending a key. |
 | 15 | 2026-12-12 | `developer_daily_stats` is a SQL **view** over synced GitHub/LeetCode data and manual entries, not a table | It can never drift from its sources and needs no recompute hooks. It can become a materialized view if it ever gets slow. |
@@ -45,7 +45,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] CI: GitHub Actions (gofmt, tidy, vet, race tests with Postgres/Redis, govulncheck, lint, typecheck, build, npm audit, images to GHCR tagged `sha-<commit>`)
 - [x] Dependabot for Go, npm, Actions and Docker base images
 - [ ] Push to GitHub and confirm the first CI run is green
-- [ ] Upgrade Go toolchain (then make govulncheck blocking)
+- [x] Upgrade Go toolchain to 1.27.5 and make govulncheck blocking
 
 ## Phase 2 – Developer Command Center
 

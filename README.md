@@ -11,7 +11,7 @@ docs/       Plan, decisions, specs
 
 ## Requirements
 
-Go 1.22+, Node 20+, Docker with the Compose v2 plugin (`docker compose`).
+Go (any version 1.21+; the `go` command fetches the 1.27.5 toolchain pinned in `backend/go.mod`), Node 20+, Docker with the Compose v2 plugin (`docker compose`).
 
 ## Quick start
 
