@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/platform/activity"
 )
 
 type Service struct {
@@ -92,8 +93,7 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID) (*Overview, er
 	return o, nil
 }
 
-// Streaks computes the current streak (ending today, or yesterday if today has no activity yet),
-// the longest streak and the number of active days in the given days (sorted or not).
+// Streaks computes current/longest streak and active days from calendar counts.
 func Streaks(days []DayCount, today time.Time) (current, longest, active int) {
 	activeDays := map[string]bool{}
 	for _, d := range days {
@@ -101,28 +101,7 @@ func Streaks(days []DayCount, today time.Time) (current, longest, active int) {
 			activeDays[d.Day] = true
 		}
 	}
-	active = len(activeDays)
-
-	key := func(t time.Time) string { return t.Format("2006-01-02") }
-	cursor := today
-	if !activeDays[key(cursor)] {
-		cursor = cursor.AddDate(0, 0, -1)
-	}
-	for activeDays[key(cursor)] {
-		current++
-		cursor = cursor.AddDate(0, 0, -1)
-	}
-
-	run := 0
-	for d := today.AddDate(0, 0, -365); !d.After(today); d = d.AddDate(0, 0, 1) {
-		if activeDays[key(d)] {
-			run++
-			longest = max(longest, run)
-		} else {
-			run = 0
-		}
-	}
-	return current, longest, active
+	return activity.Streaks(activeDays, today)
 }
 
 func (s *Service) Calendar(ctx context.Context, userID uuid.UUID, days int) ([]DayCount, error) {

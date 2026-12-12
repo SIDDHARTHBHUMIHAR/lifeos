@@ -250,6 +250,13 @@ func TestLeetCodeManualEntryWithoutConnecting(t *testing.T) {
 		t.Errorf("calendar: %v", days)
 	}
 
+	if totals := sumDays(api, 7); totals["problems_solved"] != 3 || totals["leetcode_submissions"] != 3 {
+		t.Errorf("analytics totals: %v", totals)
+	}
+	if s := api.do("GET", "/api/v1/analytics/developer?days=7", nil).data()["summary"].(map[string]any); s["current_streak"] != float64(2) {
+		t.Errorf("analytics summary: %v", s)
+	}
+
 	// Entries are private and only manual ones can be deleted, by their owner.
 	subs := api.do("GET", "/api/v1/leetcode/submissions", nil).body["data"].([]any)
 	id := subs[0].(map[string]any)["id"].(string)

@@ -68,13 +68,15 @@ export function LeetCodeSection() {
         {(["Easy", "Medium", "Hard"] as const).map((d) => {
           const count = solved[d.toLowerCase() as "easy" | "medium" | "hard"];
           const total = p ? p[`questions_${d.toLowerCase()}` as "questions_easy"] : 0;
+          // Without LeetCode's question totals (manual tracking), scale against the largest count.
+          const scale = total || Math.max(solved.easy, solved.medium, solved.hard, 1);
           return (
             <div key={d} className="flex items-center gap-3 text-sm">
               <span className={`w-16 ${difficultyColor[d]}`}>{d}</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <div
                   className="h-full rounded-full bg-zinc-900 dark:bg-zinc-100"
-                  style={{ width: total ? `${Math.min(100, (count / total) * 100)}%` : count ? "100%" : "0%" }}
+                  style={{ width: `${Math.min(100, (count / scale) * 100)}%` }}
                 />
               </div>
               <span className="w-24 text-right tabular-nums text-zinc-500">

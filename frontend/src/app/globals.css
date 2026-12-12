@@ -3,6 +3,14 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Data viz: single-hue blue ordinal ramp (validated, dataviz skill), empty cell, bar series. */
+  --viz-empty: #ebebe8;
+  --viz-seq-1: #86b6ef;
+  --viz-seq-2: #3987e5;
+  --viz-seq-3: #1c5cab;
+  --viz-seq-4: #0d366b;
+  --viz-series-1: #2a78d6;
 }
 
 @theme inline {
@@ -16,6 +24,14 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+
+    /* Dark steps chosen for the dark surface: low values recede toward it. */
+    --viz-empty: #262624;
+    --viz-seq-1: #184f95;
+    --viz-seq-2: #2a78d6;
+    --viz-seq-3: #6da7ec;
+    --viz-seq-4: #b7d3f6;
+    --viz-series-1: #3987e5;
   }
 }
 

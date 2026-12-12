@@ -332,6 +332,13 @@ func TestGitHubSignInSyncAndDisconnect(t *testing.T) {
 		t.Errorf("contributions: %v", days)
 	}
 
+	// Developer analytics combine it: only PRs/issues authored by the user count.
+	totals := sumDays(g.testAPI, 30)
+	if totals["commits"] != 2 || totals["pull_requests_opened"] != 2 || totals["pull_requests_merged"] != 1 ||
+		totals["issues_opened"] != 1 || totals["github_contributions"] != 6 {
+		t.Errorf("analytics totals: %v", totals)
+	}
+
 	// A second sync is idempotent.
 	if err := g.svc.RunSync(ctx, integID, integrations.TriggerSchedule, 1); err != nil {
 		t.Fatal(err)
@@ -481,4 +488,23 @@ func TestGitHubSyncRefreshesExpiredTokenAndDetectsRevocation(t *testing.T) {
 	if r := g.do("GET", "/api/v1/integrations/github", nil); r.data()["status"] != "reauth_required" {
 		t.Errorf("status after revocation: %v", r.data()["status"])
 	}
+}
+
+// sumDays totals each numeric field of /analytics/developer over the last n days.
+func sumDays(api *testAPI, n int) map[string]float64 {
+	api.t.Helper()
+	r := api.do("GET", fmt.Sprintf("/api/v1/analytics/developer?days=%d", n), nil)
+	days, _ := r.data()["days"].([]any)
+	if r.status != 200 || len(days) != n {
+		api.t.Fatalf("analytics: %d, %d days", r.status, len(days))
+	}
+	out := map[string]float64{}
+	for _, d := range days {
+		for k, v := range d.(map[string]any) {
+			if f, ok := v.(float64); ok {
+				out[k] += f
+			}
+		}
+	}
+	return out
 }

@@ -20,6 +20,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 12 | 2026-12-12 | Background jobs use asynq (Redis): retries with backoff, archive as dead-letter queue, cron scheduler | Covers SOP §10 without writing a queue. Works with Go 1.22. |
 | 13 | 2026-12-12 | `sync_history` records every sync attempt. No `sync_jobs` table: the scheduler derives due work from `integrations.last_sync_started_at` | One source of truth for "when did this last sync". |
 | 14 | 2026-12-12 | Integration tokens are sealed with AES-256-GCM in the app (key ring in `ENCRYPTION_KEYS`, integration ID as AAD) | DB dumps and backups never contain usable tokens. Rotation means prepending a key. |
+| 15 | 2026-12-12 | `developer_daily_stats` is a SQL **view** over synced GitHub/LeetCode data and manual entries, not a table | It can never drift from its sources and needs no recompute hooks. It can become a materialized view if it ever gets slow. |
 
 ## Conventions
 
@@ -51,4 +52,5 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **2a. Integration foundation**: encrypted credentials, `integrations` / `sync_history` / `oauth_accounts`, provider interface, worker binary (asynq) with retries, backoff, rate-limit-aware delays and dead-letter archive, 5-minute scheduler, per-integration dedup. API: list, get, history, sync now, disconnect
 - [x] **2b. GitHub App**: connect flow + Sign in with GitHub (PKCE, browser-bound state), token refresh with rotation, sync of repos / languages / commits / PRs / issues / Actions runs / contribution calendar, rate-limit handling, revoke on disconnect. UI: GitHub button, Settings → Integrations, Developer page. Setup guide: `docs/github-app.md`
 - [x] **2c. LeetCode**: connect by username (validated), public GraphQL sync of profile / solved by difficulty / acceptance / calendar / recent accepted (difficulty looked up once per problem) / contests; manual entries that survive disconnect; streaks; UI on Developer + Integrations pages. Verified live against leetcode.com on 2026-12-12
-- [ ] **2d. Developer analytics**: `developer_daily_stats`, activity heatmap, dashboard widgets
+- [x] **2d. Developer analytics**: `developer_daily_stats` view, `GET /analytics/developer` (daily series, 12 weekly buckets, streaks, weekly consistency, this-vs-last week), activity heatmap + weekly bars (validated palette, hover tooltips, table views, dark mode), live dashboard widgets
+- [ ] Personal coding goals: arrives with the Goals module in Phase 3
