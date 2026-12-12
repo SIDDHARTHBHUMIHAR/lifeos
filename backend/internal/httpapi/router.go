@@ -13,6 +13,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
 	"github.com/siddharth/lifeos/backend/internal/modules/analytics"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
+	"github.com/siddharth/lifeos/backend/internal/modules/calendar"
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
 	"github.com/siddharth/lifeos/backend/internal/modules/goals"
 	"github.com/siddharth/lifeos/backend/internal/modules/habits"
@@ -77,7 +78,9 @@ func NewRouter(d Deps) *gin.Engine {
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)
 
 	analytics.NewHandler(analytics.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
-	tasks.NewHandler(tasks.NewService(tasks.NewStore(d.DB))).RegisterRoutes(v1, requireAuth)
+	tasksSvc := tasks.NewService(tasks.NewStore(d.DB))
+	tasks.NewHandler(tasksSvc).RegisterRoutes(v1, requireAuth)
+	calendar.NewHandler(calendar.NewService(d.DB, tasksSvc)).RegisterRoutes(v1, requireAuth)
 	goals.NewHandler(goals.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
 	habits.NewHandler(habits.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
 

@@ -1,4 +1,5 @@
-package tasks
+// Package recurrence implements the repeat rules shared by tasks and calendar events.
+package recurrence
 
 import (
 	"database/sql/driver"
@@ -26,9 +27,11 @@ type Recurrence struct {
 	Until    string `json:"until,omitempty" binding:"omitempty,datetime=2006-01-02"`
 }
 
-var ErrRecurrenceEnded = errors.New("recurrence has ended")
+// ErrEnded means the rule has no occurrence after the given date (past "until").
+var ErrEnded = errors.New("recurrence has ended")
 
-func (r Recurrence) normalized() Recurrence {
+// Normalized fills defaults (interval 1) and sorts/deduplicates weekdays.
+func (r Recurrence) Normalized() Recurrence {
 	if r.Interval < 1 {
 		r.Interval = 1
 	}
@@ -49,7 +52,7 @@ func (r Recurrence) normalized() Recurrence {
 // next date follows the previous due date, not the completion date, so a late completion does
 // not drift the series.
 func (r Recurrence) Next(from time.Time) (time.Time, error) {
-	r = r.normalized()
+	r = r.Normalized()
 	var next time.Time
 	switch r.Freq {
 	case FreqDaily:
@@ -66,7 +69,7 @@ func (r Recurrence) Next(from time.Time) (time.Time, error) {
 	if r.Until != "" {
 		until, err := time.Parse(time.DateOnly, r.Until)
 		if err == nil && next.After(until) {
-			return time.Time{}, ErrRecurrenceEnded
+			return time.Time{}, ErrEnded
 		}
 	}
 	return next, nil
@@ -102,7 +105,7 @@ func (r *Recurrence) Value() (driver.Value, error) {
 	if r == nil {
 		return nil, nil
 	}
-	b, err := json.Marshal(r.normalized())
+	b, err := json.Marshal(r.Normalized())
 	return string(b), err
 }
 

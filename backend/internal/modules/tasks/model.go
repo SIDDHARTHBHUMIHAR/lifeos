@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/siddharth/lifeos/backend/internal/platform/fields"
+	"github.com/siddharth/lifeos/backend/internal/platform/recurrence"
 )
 
 const (
@@ -40,6 +41,17 @@ type (
 )
 
 type Optional[T any] = fields.Optional[T]
+
+type Recurrence = recurrence.Recurrence
+
+const (
+	FreqDaily   = recurrence.FreqDaily
+	FreqWeekly  = recurrence.FreqWeekly
+	FreqMonthly = recurrence.FreqMonthly
+	FreqYearly  = recurrence.FreqYearly
+)
+
+var ErrRecurrenceEnded = recurrence.ErrEnded
 
 var ParseDate = fields.ParseDate
 
@@ -191,7 +203,7 @@ func (t *Task) validate() error {
 		errs["due_time"] = "requires a due date"
 	}
 	if t.Recurrence != nil {
-		r := t.Recurrence.normalized()
+		r := t.Recurrence.Normalized()
 		switch {
 		case t.DueDate == nil:
 			errs["recurrence"] = "requires a due date"

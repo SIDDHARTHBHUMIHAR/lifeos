@@ -35,6 +35,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Link href="/tasks" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
               Tasks
             </Link>
+            <Link href="/calendar" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+              Calendar
+            </Link>
             <Link href="/projects" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
               Projects
             </Link>

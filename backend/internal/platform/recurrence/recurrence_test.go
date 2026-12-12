@@ -1,4 +1,4 @@
-package tasks
+package recurrence
 
 import (
 	"errors"
@@ -44,7 +44,7 @@ func TestRecurrenceUntil(t *testing.T) {
 	if got, err := r.Next(d("2026-12-12")); err != nil || got != d("2026-12-19") {
 		t.Errorf("before until: %v %v", got, err)
 	}
-	if _, err := r.Next(d("2026-12-19")); !errors.Is(err, ErrRecurrenceEnded) {
+	if _, err := r.Next(d("2026-12-19")); !errors.Is(err, ErrEnded) {
 		t.Errorf("after until: %v", err)
 	}
 }
