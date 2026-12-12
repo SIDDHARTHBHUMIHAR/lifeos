@@ -27,6 +27,7 @@ type User struct {
 type Profile struct {
 	UserID    uuid.UUID `gorm:"type:uuid;primaryKey" json:"-"`
 	Timezone  string    `json:"timezone"`
+	Currency  string    `json:"currency"`
 	AvatarURL *string   `json:"avatar_url"`
 	Bio       *string   `json:"bio"`
 	CreatedAt time.Time `json:"-"`
@@ -41,4 +42,6 @@ type UpdateInput struct {
 	Timezone    *string `json:"timezone" binding:"omitempty,timezone"`
 	AvatarURL   *string `json:"avatar_url" binding:"omitempty,url,max=2048"`
 	Bio         *string `json:"bio" binding:"omitempty,max=500"`
+	// Currency is an ISO 4217 code. Changing it does not convert existing amounts.
+	Currency *string `json:"currency" binding:"omitempty,iso4217"`
 }

@@ -26,7 +26,7 @@ func (r *Repository) Create(ctx context.Context, u *User) error {
 			}
 			return err
 		}
-		u.Profile = &Profile{UserID: u.ID, Timezone: "UTC"}
+		u.Profile = &Profile{UserID: u.ID, Timezone: "UTC", Currency: "INR"}
 		return tx.Create(u.Profile).Error
 	})
 }
@@ -58,6 +58,9 @@ func (r *Repository) Update(ctx context.Context, id uuid.UUID, in UpdateInput) e
 		}
 		if in.AvatarURL != nil {
 			profile["avatar_url"] = nullIfEmpty(*in.AvatarURL)
+		}
+		if in.Currency != nil {
+			profile["currency"] = *in.Currency
 		}
 		if in.Bio != nil {
 			profile["bio"] = nullIfEmpty(*in.Bio)

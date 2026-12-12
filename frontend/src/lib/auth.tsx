@@ -8,7 +8,7 @@ export type User = {
   email: string;
   display_name: string;
   created_at: string;
-  profile?: { timezone: string; avatar_url: string | null; bio: string | null };
+  profile?: { timezone: string; currency: string; avatar_url: string | null; bio: string | null };
 };
 
 type AuthState = {
@@ -17,6 +17,7 @@ type AuthState = {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   logout: () => Promise<void>;
+  refresh: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -54,7 +55,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>;
+  const refresh = useCallback(async () => {
+    setUser(await api<User>("/users/me"));
+  }, []);
+
+  return <AuthContext.Provider value={{ user, loading, login, register, logout, refresh }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

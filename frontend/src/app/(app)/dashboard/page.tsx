@@ -9,13 +9,12 @@ import { useAuth } from "@/lib/auth";
 import type { GitHubOverview } from "@/lib/github";
 import type { LeetCodeOverview } from "@/lib/leetcode";
 import { type TaskStats, taskApi } from "@/lib/tasks";
+import { type FinanceSummary, financeApi, formatMoney } from "@/lib/finance";
 import { type Goal, goalApi } from "@/lib/goals";
 import { type HabitSummary, habitApi } from "@/lib/habits";
 
 // Modules still to come (SOP §6.1).
-const upcoming = [
-  { title: "Monthly expenses", phase: "Phase 4" },
-];
+const upcoming: { title: string; phase: string }[] = [];
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -24,6 +23,7 @@ export default function DashboardPage() {
   const [leetcode, setLeetCode] = useState<LeetCodeOverview | null>(null);
   const [tasks, setTasks] = useState<TaskStats | null>(null);
   const [habits, setHabits] = useState<HabitSummary | null>(null);
+  const [money, setMoney] = useState<FinanceSummary | null>(null);
   const [goals, setGoals] = useState<Goal[] | null>(null);
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export default function DashboardPage() {
     api<LeetCodeOverview>("/leetcode/overview").then(setLeetCode).catch(() => setLeetCode(null));
     taskApi.stats().then(setTasks).catch(() => setTasks(null));
     habitApi.summary().then(setHabits).catch(() => setHabits(null));
+    financeApi.summary(new Date().toISOString().slice(0, 7)).then(setMoney).catch(() => setMoney(null));
     goalApi.list().then((g) => setGoals(g.filter((x) => x.status === "active"))).catch(() => setGoals(null));
   }, []);
 
@@ -104,6 +105,21 @@ export default function DashboardPage() {
                 ))}
               </div>
             )
+          ) : (
+            <Sub>Loading…</Sub>
+          )}
+        </Widget>
+
+        <Widget title="Monthly expenses" href="/finance">
+          {money ? (
+            <>
+              <Big>{formatMoney(money.expense_minor, money.currency)}</Big>
+              <Sub>
+                {formatMoney(money.income_minor, money.currency)} income · net{" "}
+                <span className={money.net_minor < 0 ? "text-red-600 dark:text-red-400" : ""}>{formatMoney(money.net_minor, money.currency, { sign: true })}</span>
+                {money.budgets.some((b) => b.ratio >= 1) && <span className="text-red-600 dark:text-red-400"> · budget exceeded</span>}
+              </Sub>
+            </>
           ) : (
             <Sub>Loading…</Sub>
           )}

@@ -48,10 +48,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Link href="/habits" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
               Habits
             </Link>
+            <Link href="/finance" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+              Finance
+            </Link>
             <Link href="/developer" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
               Developer
             </Link>
-            <Link href="/settings/integrations" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+            <Link href="/settings/profile" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
               Settings
             </Link>
           </nav>

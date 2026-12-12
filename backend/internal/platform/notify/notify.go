@@ -14,6 +14,7 @@ const (
 	KindTaskDue          = "task_due"
 	KindCIFailure        = "ci_failure"
 	KindIntegrationError = "integration_error"
+	KindBudgetAlert      = "budget_alert"
 	KindTest             = "test"
 )
 

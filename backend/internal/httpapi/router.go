@@ -14,6 +14,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/analytics"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/calendar"
+	"github.com/siddharth/lifeos/backend/internal/modules/finance"
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
 	"github.com/siddharth/lifeos/backend/internal/modules/goals"
 	"github.com/siddharth/lifeos/backend/internal/modules/habits"
@@ -84,6 +85,7 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	integrationsSvc.SetNotifier(notificationsSvc)
 	notifications.NewHandler(notificationsSvc, limiter).RegisterRoutes(v1, requireAuth)
+	finance.NewHandler(finance.NewService(d.DB, notificationsSvc)).RegisterRoutes(v1, requireAuth)
 
 	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)

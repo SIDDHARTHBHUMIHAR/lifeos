@@ -25,6 +25,9 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 | 17 | 2026-12-12 | Task boards use fixed columns (todo / in_progress / blocked / done). Recurring tasks follow a fixed schedule: completing one spawns the next occurrence in the same series | Status keeps one meaning for analytics and the AI assistant. Fixed schedules don't drift when a task is done late. |
 | 18 | 2026-12-12 | Calendar is LifeOS-only in Phase 3; Google Calendar sync later as an integration | Avoids a Google Cloud OAuth setup now; the Phase 2 integration framework fits it later. |
 | 19 | 2026-12-12 | Notifications: in-app + email via SMTP (Mailpit locally); push in Phase 6 | Works with any mail provider; no credentials needed in development. |
+| 20 | 2026-12-12 | **Zero running cost** is a project constraint: prefer free, self-hostable components and flag anything paid | The owner's requirement. Shapes choices for storage, AI (Phase 5) and hosting (Phase 7). |
+| 21 | 2026-12-12 | One currency per user (profile, default INR); amounts are int64 minor units | Exact arithmetic with no float rounding. Multi-currency can be added later without breaking data. |
+| 22 | 2026-12-12 | Uploaded files go on local disk behind a storage interface (no MinIO/S3 for now) | Zero cost (decision 20). MinIO no longer publishes free community images. S3/R2 can be added later behind the same interface. |
 
 ## Conventions
 
@@ -66,3 +69,11 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **3b. Goals & habits**: goals as milestones / numeric target / coding target (commits, problems solved, active days or contributions per week, month or date range, measured from `developer_daily_stats`); habits daily / on weekdays / N× per week with per-day logs in user timezone, streaks (days or weeks), 30-day completion, weekly target progress; Goals + Habits pages, dashboard widgets
 - [x] **3c. Calendar**: events (timed / all-day multi-day, location, color, reminders stored for 3d), repeat rules shared with tasks (`platform/recurrence`) expanded per window in the event's timezone so local time holds across DST; `/calendar?from&to` combines event occurrences with tasks due; month grid + day panel + event editor, times shown in the profile timezone. Editing a repeating event edits the series (per-occurrence exceptions later)
 - [x] **3d. Notifications & reminders**: in-app inbox (bell, unread count, read/read-all), per-kind in-app/email preferences, SMTP email via worker jobs with retries (Mailpit locally), event reminders and task-due reminders scanned every minute (idempotent via dedupe keys, 10-minute late tolerance), morning digest at the user's local hour, CI-failure and reconnect alerts from integrations, test notification. Verified live: worker → notification → email in Mailpit
+
+## Phase 4 – Personal Management
+
+- [x] **4a. Finance core**: currency in profile, income/expense categories (defaults seeded on first use), transactions (filters, search, tags), monthly budgets per category + overall with 80%/100% alerts, savings goals with contributions, monthly summary (totals, savings rate, by category, top payees, daily series, 12 months). UI: Finance page with validated two-series chart, budgets, savings goals; Profile settings (name, timezone, currency); dashboard expenses widget
+- [ ] **4b. Subscriptions & recurring expenses**
+- [ ] **4c. CSV import**
+- [ ] **4d. Knowledge hub** (notes, bookmarks, learning resources, search)
+- [ ] **4e. Documents** (PDF uploads, local storage)
