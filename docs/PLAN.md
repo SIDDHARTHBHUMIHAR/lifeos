@@ -106,4 +106,5 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 ## Release readiness (SOP §20)
 
 - [x] **CD**: pull-based deploys (decision 27): CI publishes production images only after all checks; `deploy/prod/autodeploy.sh` + cron every 5 min; production moved to `~/lifeos-prod`. Verified: first deploy in 29 s from CI images, idempotent re-run, rollback drill (simulated failed health check → previous release restored, failed commit not retried), old images pruned (current + previous kept), and this commit deployed itself via cron
-- [ ] Owner: GitHub App for production, LeetCode username, push enabled on the phone
+- [x] Owner: production GitHub App (installed; permissions fixed after the first sync hit a 403, which also led to per-resource permission handling), LeetCode `sidd_rai`, push on the phone. Commits in this repo are now authored as SIDDHARTHBHUMIHAR (the old email belongs to sp3640, so earlier commits count for that account)
+- **All SOP §20 acceptance criteria met (2026-12-13).**
