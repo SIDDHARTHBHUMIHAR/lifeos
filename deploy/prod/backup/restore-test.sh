@@ -7,6 +7,7 @@ result=/backups/last-restore-test
 metric() { # 1 = the newest backup restored, 0 = it didn't (alert RestoreTestFailed)
   mkdir -p /backups/metrics
   printf '# HELP lifeos_restore_test_ok Whether the last weekly restore test passed.\n# TYPE lifeos_restore_test_ok gauge\nlifeos_restore_test_ok %s\n' "$1" > /backups/metrics/restore.prom.tmp
+  chmod 755 /backups/metrics && chmod 644 /backups/metrics/restore.prom.tmp
   mv /backups/metrics/restore.prom.tmp /backups/metrics/restore.prom
 }
 fail() { echo "FAILED $(date -Iseconds) $*" > "$result"; metric 0; echo "restore test FAILED: $*" >&2; exit 1; }
