@@ -13,6 +13,7 @@ mkdir -p /backups/db /backups/uploads.age
 stamp=$(date +%Y-%m-%d)
 tmp="/backups/db/.lifeos-$stamp.dump.tmp"
 out="/backups/db/lifeos-$stamp.dump.age"
+trap 'rm -f "$tmp" "$out.tmp"' EXIT # never leave a plain or partial dump behind
 
 pg_dump -h postgres -U lifeos -d lifeos --format=custom --compress=6 --no-owner --file="$tmp"
 pg_restore --list "$tmp" >/dev/null # refuse to keep a dump that doesn't read back
