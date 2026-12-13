@@ -108,14 +108,32 @@ decrypts any missing uploaded files back, and starts the API and worker again. O
 To restore onto a **new machine**: clone the repo, copy `.env` back, run `make prod-deploy`,
 copy `backups/` back, then `make prod-restore file=…`.
 
-## Monitoring
+## Monitoring and alerts
 
-- `make prod-monitoring-up` starts Prometheus and Grafana (~400 MB RAM). `make prod-monitoring-down`
-  stops them; the history is kept.
-- Grafana: `PUBLIC_URL/grafana/`, user `admin`, password `GRAFANA_ADMIN_PASSWORD` in
-  `~/lifeos-prod/deploy/prod/.env`. Open the **LifeOS overview** dashboard: requests, 5xx rate, p95 latency,
-  failed background jobs, memory.
-- The metrics endpoints (`api:9090`, `worker:9090`) are only reachable inside Docker.
+- `make prod-monitoring-up` starts Prometheus, Alertmanager, node-exporter and Grafana (about
+  450 MB of RAM). `make prod-monitoring-down` stops them; the history is kept. **Alerts only
+  work while monitoring is running.**
+- **Alerts come to you as notifications.** Prometheus evaluates `deploy/prod/monitoring/alerts.yml`,
+  Alertmanager posts firing and resolved alerts to the API's internal webhook (authenticated with
+  `ALERT_WEBHOOK_TOKEN`), and the owner gets a **System alerts** notification: push on the phone,
+  email and in-app. Owners are `OWNER_EMAILS`, or the first account if that's empty.
+- **What's alerted:**
+  - API or worker down
+  - Postgres or Redis unreachable
+  - over 5% server errors, or slow responses
+  - background jobs failing, dead letters, or a queue backlog
+  - an integration failing for an hour
+  - an outside service failing (GitHub, LeetCode, AI, push)
+  - notification delivery failing
+  - **no backup for 26 hours**, or a **failed restore test**
+  - **disk under 10% free**, or memory nearly exhausted
+- **Error tracking:** server errors, panics, failed background jobs and browser errors are
+  grouped, with ids and emails removed, under **Settings → System** (owners only). The same page
+  shows the running version.
+- Grafana: `PUBLIC_URL/grafana/`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`. The
+  **LifeOS overview** dashboard shows requests, the 5xx rate, p95 latency, failed jobs and memory.
+- All metrics (`api:9090`, `worker:9090`, `node-exporter:9100`) and the webhook are only
+  reachable inside Docker.
 
 ## Rotating secrets
 

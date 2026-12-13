@@ -18,6 +18,8 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
+	"github.com/siddharth/lifeos/backend/internal/modules/system"
+	"github.com/siddharth/lifeos/backend/internal/platform/buildinfo"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
@@ -79,7 +81,47 @@ func run() error {
 
 	mux := asynq.NewServeMux()
 	mux.Use(metrics.Jobs)
-	stopMetrics := metrics.Serve(cfg.MetricsAddr, log)
+	metrics.SetBuild(buildinfo.Version)
+	if sqlDB, err := db.DB(); err == nil {
+		metrics.RegisterDB(sqlDB, "lifeos")
+	}
+	inspector := asynq.NewInspector(redisOpt)
+	defer inspector.Close()
+	metrics.Gauges("lifeos_queue_tasks", "Background tasks by queue and state (pending, active, scheduled, retry, archived = dead letters).",
+		[]string{"queue", "state"}, func(ctx context.Context) ([]metrics.Sample, error) {
+			queues, err := inspector.Queues()
+			if err != nil {
+				return nil, err
+			}
+			var out []metrics.Sample
+			for _, q := range queues {
+				info, err := inspector.GetQueueInfo(q)
+				if err != nil {
+					return nil, err
+				}
+				for state, n := range map[string]int{"pending": info.Pending, "active": info.Active, "scheduled": info.Scheduled, "retry": info.Retry, "archived": info.Archived} {
+					out = append(out, metrics.Sample{Labels: []string{q, state}, Value: float64(n)})
+				}
+			}
+			return out, nil
+		})
+	metrics.Gauges("lifeos_integrations", "Connected integrations by provider and status.", []string{"provider", "status"},
+		func(ctx context.Context) ([]metrics.Sample, error) {
+			var rows []struct {
+				Provider, Status string
+				N                int
+			}
+			if err := db.WithContext(ctx).Raw(`SELECT provider, status, count(*) AS n FROM integrations GROUP BY 1, 2`).Scan(&rows).Error; err != nil {
+				return nil, err
+			}
+			out := []metrics.Sample{}
+			for _, r := range rows {
+				out = append(out, metrics.Sample{Labels: []string{r.Provider, r.Status}, Value: float64(r.N)})
+			}
+			return out, nil
+		})
+	errorsSvc := system.NewService(db, cfg.OwnerEmails, nil, log)
+	stopMetrics := metrics.Serve(cfg.MetricsAddr, log, nil)
 	defer stopMetrics(context.Background())
 	mux.HandleFunc(integrations.TypeSync, svc.HandleSyncTask)
 	mux.HandleFunc(integrations.TypeEnqueueDue, svc.HandleEnqueueDue)
@@ -101,8 +143,9 @@ func run() error {
 		RetryDelayFunc:  integrations.RetryDelay,
 		ShutdownTimeout: cfg.HTTP.ShutdownTimeout,
 		Logger:          asynqLogger{log},
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, t *asynq.Task, err error) {
+		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, t *asynq.Task, err error) {
 			log.Warn("task failed", "type", t.Type(), "error", err)
+			errorsSvc.Record(ctx, "worker", t.Type(), err.Error(), "")
 		}),
 	})
 

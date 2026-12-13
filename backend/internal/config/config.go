@@ -36,6 +36,10 @@ type Config struct {
 	Push        PushConfig
 	// MetricsAddr is the internal listener for Prometheus metrics (e.g. ":9090"); empty: off.
 	MetricsAddr string
+	// OwnerEmails receive system alerts and see Settings → System; empty: the earliest account.
+	OwnerEmails []string
+	// AlertWebhookToken authenticates Alertmanager on the internal listener; empty: webhook off.
+	AlertWebhookToken string
 }
 
 // PushConfig holds the VAPID keys for Web Push (generate with `go run ./cmd/vapidkeys`).
@@ -187,6 +191,8 @@ func Load() (*Config, error) {
 		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
 	}
 	cfg.MetricsAddr = os.Getenv("METRICS_ADDR")
+	cfg.OwnerEmails = splitCSV(os.Getenv("OWNER_EMAILS"))
+	cfg.AlertWebhookToken = os.Getenv("ALERT_WEBHOOK_TOKEN")
 	cfg.Push = PushConfig{
 		PublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
 		PrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),

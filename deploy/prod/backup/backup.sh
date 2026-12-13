@@ -51,6 +51,10 @@ for f in lifeos-*.dump.age; do
 done
 
 date -Iseconds > /backups/last-success
+# Backup status for monitoring (node-exporter's textfile collector reads backups/metrics).
+mkdir -p /backups/metrics
+printf '# HELP lifeos_backup_last_success_timestamp_seconds Time of the last good backup.\n# TYPE lifeos_backup_last_success_timestamp_seconds gauge\nlifeos_backup_last_success_timestamp_seconds %s\n' "$(date +%s)" > /backups/metrics/backup.prom.tmp
+mv /backups/metrics/backup.prom.tmp /backups/metrics/backup.prom
 # Hand the files to the host user so backups can be copied off this machine.
 chown -R "${HOST_UID:-1000}:${HOST_GID:-1000}" /backups
 echo "backup ok: $out ($(du -h "$out" | cut -f1), encrypted); $(printf '%s\n' lifeos-*.dump.age | wc -l) dumps kept"

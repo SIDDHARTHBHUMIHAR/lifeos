@@ -14,6 +14,7 @@ import (
 	"github.com/SherClockHolmes/webpush-go"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"gorm.io/gorm/clause"
 )
 
@@ -54,7 +55,7 @@ var ErrPushInvalid = errors.New("invalid push subscription")
 // SetPush turns on Web Push delivery.
 func (s *Service) SetPush(o PushOptions) {
 	if o.HTTPClient == nil {
-		o.HTTPClient = &http.Client{Timeout: 15 * time.Second}
+		o.HTTPClient = &http.Client{Timeout: 15 * time.Second, Transport: metrics.Transport("push", nil)}
 	}
 	if len(o.AllowedHosts) == 0 {
 		o.AllowedHosts = DefaultPushHosts
@@ -170,6 +171,7 @@ func (s *Service) HandlePush(ctx context.Context, t *asynq.Task) error {
 			VAPIDPublicKey: s.push.PublicKey, VAPIDPrivateKey: s.push.PrivateKey,
 		})
 		if err != nil {
+			metrics.Delivered("push", err)
 			s.log.Warn("push failed", "user_id", n.UserID, "error", err)
 			continue
 		}
@@ -179,8 +181,10 @@ func (s *Service) HandlePush(ctx context.Context, t *asynq.Task) error {
 		case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
 			s.db.WithContext(ctx).Delete(&PushSubscription{}, "id = ?", sub.ID)
 		case res.StatusCode >= 300:
+			metrics.Delivered("push", fmt.Errorf("status %d", res.StatusCode))
 			s.log.Warn("push rejected", "user_id", n.UserID, "status", res.StatusCode)
 		default:
+			metrics.Delivered("push", nil)
 			s.db.WithContext(ctx).Model(&PushSubscription{}).Where("id = ?", sub.ID).Update("last_used_at", time.Now().UTC())
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"io"
 	"net/http"
 	"strconv"
@@ -99,7 +100,7 @@ func New(cfg Config) *Client {
 	if cfg.MaxRateWait == 0 {
 		cfg.MaxRateWait = 20 * time.Second
 	}
-	return &Client{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}}
+	return &Client{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout, Transport: metrics.Transport("ai", nil)}}
 }
 
 func (c *Client) Enabled() bool { return c != nil && c.cfg.Enabled() }

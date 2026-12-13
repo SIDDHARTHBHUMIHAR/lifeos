@@ -31,7 +31,7 @@ func TestHTTPAndJobMetrics(t *testing.T) {
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	addr := l.Addr().String()
 	l.Close()
-	stop := Serve(addr, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	stop := Serve(addr, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
 	defer stop(context.Background())
 	var body string
 	for i := 0; i < 50; i++ {
@@ -54,5 +54,40 @@ func TestHTTPAndJobMetrics(t *testing.T) {
 	}
 	if strings.Contains(body, "/api/v1/tasks/a") {
 		t.Error("raw paths leak into labels")
+	}
+}
+
+func TestGaugesAndTransport(t *testing.T) {
+	Gauges("lifeos_test_gauge", "test", []string{"k"}, func(ctx context.Context) ([]Sample, error) {
+		return []Sample{{Labels: []string{"a"}, Value: 2}}, nil
+	})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer srv.Close()
+	c := &http.Client{Transport: Transport("testsvc", nil)}
+	if res, err := c.Get(srv.URL); err == nil {
+		res.Body.Close()
+	}
+	SyncRun("github", nil)
+	Delivered("push", errors.New("x"))
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	addr := l.Addr().String()
+	l.Close()
+	stop := Serve(addr, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	defer stop(context.Background())
+	var body string
+	for i := 0; i < 50; i++ {
+		if res, err := http.Get("http://" + addr + "/metrics"); err == nil {
+			b, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			body = string(b)
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	for _, want := range []string{`lifeos_test_gauge{k="a"} 2`, `lifeos_external_requests_total{result="server_error",service="testsvc"} 1`,
+		`lifeos_sync_runs_total{provider="github",result="ok"} 1`, `lifeos_notifications_delivered_total{channel="push",result="error"} 1`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }

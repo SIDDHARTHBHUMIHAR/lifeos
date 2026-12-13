@@ -3,6 +3,12 @@ global:
   scrape_interval: 30s
   evaluation_interval: 30s
 
+rule_files: [/etc/prometheus/alerts.yml]
+
+alerting:
+  alertmanagers:
+    - static_configs: [{ targets: ["alertmanager:9093"] }]
+
 scrape_configs:
   - job_name: api
     static_configs: [{ targets: ["api:9090"] }]
@@ -10,3 +16,5 @@ scrape_configs:
     static_configs: [{ targets: ["worker:9090"] }]
   - job_name: prometheus
     static_configs: [{ targets: ["localhost:9090"] }]
+  - job_name: node # host disk/memory, plus backup status from backups/metrics/*.prom
+    static_configs: [{ targets: ["node-exporter:9100"] }]

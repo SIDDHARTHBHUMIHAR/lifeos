@@ -40,6 +40,8 @@ x-backend-env: &backend-env
   VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:lifeos@example.com}
   WORKER_CONCURRENCY: "4"
   METRICS_ADDR: ":9090" # internal only: Caddy never routes to it
+  OWNER_EMAILS: ${OWNER_EMAILS:-}
+  ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-}
 
 services:
   postgres:
@@ -184,8 +186,38 @@ services:
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d", "--storage.tsdb.retention.size=1GB"]
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
       - promdata:/prometheus
     mem_limit: 256m
+    logging: *logging
+
+  alertmanager:
+    image: prom/alertmanager:v0.34.2
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment:
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        sed "s/__ALERT_WEBHOOK_TOKEN__/$${ALERT_WEBHOOK_TOKEN}/" /etc/alertmanager/alertmanager.yml.tmpl > /alertmanager/alertmanager.yml
+        exec /bin/alertmanager --config.file=/alertmanager/alertmanager.yml --storage.path=/alertmanager
+    volumes:
+      - ./monitoring/alertmanager.yml.tmpl:/etc/alertmanager/alertmanager.yml.tmpl:ro
+      - alertdata:/alertmanager
+    mem_limit: 64m
+    logging: *logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/textfile"]
+    volumes:
+      - /:/host:ro,rslave
+      - ./backups/metrics:/textfile:ro
+    mem_limit: 48m
     logging: *logging
 
   grafana:
@@ -212,6 +244,7 @@ services:
     logging: *logging
 
 volumes:
+  alertdata:
   promdata:
   grafanadata:
   pgdata:

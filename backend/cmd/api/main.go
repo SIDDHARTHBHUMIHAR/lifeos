@@ -16,6 +16,8 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/httpapi"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
+	"github.com/siddharth/lifeos/backend/internal/modules/system"
+	"github.com/siddharth/lifeos/backend/internal/platform/buildinfo"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
@@ -84,7 +86,31 @@ func run() error {
 		WriteTimeout: cfg.HTTP.WriteTimeout,
 	}
 
-	stopMetrics := metrics.Serve(cfg.MetricsAddr, log)
+	// Internal listener: metrics, plus the Alertmanager webhook that turns alerts into
+	// notifications for the owners.
+	metrics.SetBuild(buildinfo.Version)
+	if sqlDB, err := db.DB(); err == nil {
+		metrics.RegisterDB(sqlDB, "lifeos")
+	}
+	metrics.Gauges("lifeos_dependency_up", "1 when a dependency answers a ping, else 0.", []string{"dependency"},
+		func(ctx context.Context) ([]metrics.Sample, error) {
+			up := func(err error) float64 {
+				if err != nil {
+					return 0
+				}
+				return 1
+			}
+			pg := func() error {
+				sqlDB, err := db.DB()
+				if err != nil {
+					return err
+				}
+				return sqlDB.PingContext(ctx)
+			}()
+			return []metrics.Sample{{Labels: []string{"postgres"}, Value: up(pg)}, {Labels: []string{"redis"}, Value: up(rdb.Ping(ctx).Err())}}, nil
+		})
+	alerts := system.NewService(db, cfg.OwnerEmails, notificationsSvc, log)
+	stopMetrics := metrics.Serve(cfg.MetricsAddr, log, map[string]http.Handler{"/alerts": alerts.AlertWebhook(cfg.AlertWebhookToken)})
 
 	errCh := make(chan error, 1)
 	go func() {

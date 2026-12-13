@@ -17,6 +17,7 @@ const (
 	KindBudgetAlert         = "budget_alert"
 	KindSubscriptionRenewal = "subscription_renewal"
 	KindWeeklyReport        = "weekly_report"
+	KindSystemAlert         = "system_alert" // owners only: monitoring alerts
 	KindTest                = "test"
 )
 

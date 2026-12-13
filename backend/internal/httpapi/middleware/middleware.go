@@ -2,6 +2,7 @@
 package middleware
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -66,6 +67,7 @@ func Recovery(log *slog.Logger) gin.HandlerFunc {
 		defer func() {
 			if r := recover(); r != nil {
 				log.Error("panic recovered", "request_id", c.GetString(response.RequestIDKey), "panic", r)
+				_ = c.Error(fmt.Errorf("panic: %v", r)) // seen by error tracking
 				response.Internal(c)
 			}
 		}()

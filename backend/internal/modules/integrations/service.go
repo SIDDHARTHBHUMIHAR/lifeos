@@ -13,6 +13,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 )
 
@@ -198,6 +199,7 @@ func (s *Service) RunSync(ctx context.Context, integrationID uuid.UUID, trigger 
 		},
 		Log: log,
 	})
+	metrics.SyncRun(integ.Provider, syncErr)
 
 	finished := time.Now().UTC()
 	run.FinishedAt = &finished

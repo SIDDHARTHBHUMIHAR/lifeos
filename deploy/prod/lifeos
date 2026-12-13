@@ -123,6 +123,9 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 REDIS_PASSWORD=$(openssl rand -hex 24)
 ENCRYPTION_KEYS=k1:$(openssl rand -base64 32 | tr -d '\n')
 GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)
+# Monitoring alerts are sent to the owner(s): these emails, or the first account if empty.
+OWNER_EMAILS=
+ALERT_WEBHOOK_TOKEN=$(openssl rand -hex 24)
 # Backup encryption (age). Without BACKUP_IDENTITY the backups can't be restored: keep a copy of
 # this file somewhere other than this machine.
 BACKUP_RECIPIENT=$recipient

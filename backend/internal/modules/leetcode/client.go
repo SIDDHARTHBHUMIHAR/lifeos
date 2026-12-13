@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 )
 
 // ErrUnavailable means LeetCode could not be reached or refused the request (it has no official
@@ -25,7 +26,7 @@ type Client struct {
 }
 
 func NewClient(url string) *Client {
-	return &Client{url: url, http: &http.Client{Timeout: 20 * time.Second}}
+	return &Client{url: url, http: &http.Client{Timeout: 20 * time.Second, Transport: metrics.Transport("leetcode", nil)}}
 }
 
 func (c *Client) query(ctx context.Context, query string, vars map[string]any, out any) error {

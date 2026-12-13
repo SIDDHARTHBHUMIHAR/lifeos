@@ -1,0 +1,15 @@
+# Rendered at container start (the token comes from .env); see compose.yml.
+route:
+  receiver: lifeos
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+receivers:
+  - name: lifeos
+    webhook_configs:
+      - url: http://api:9090/alerts
+        send_resolved: true
+        http_config:
+          authorization:
+            credentials: "__ALERT_WEBHOOK_TOKEN__"

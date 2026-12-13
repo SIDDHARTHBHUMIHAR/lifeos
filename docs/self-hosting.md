@@ -64,8 +64,12 @@ checks health. If the new version isn't healthy, it goes back to the previous on
   (`SMTP_HOST=smtp.gmail.com`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`).
 - **GitHub**: create a GitHub App as described in `github-app.md`, with callback
   `PUBLIC_URL/api/v1/auth/github/callback`, and fill in the `GITHUB_APP_*` values.
-- **Monitoring**: `docker compose --profile monitoring up -d prometheus grafana`. Grafana is at
-  `PUBLIC_URL/grafana/`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`.
+- **Monitoring and alerts**: `docker compose --profile monitoring up -d` starts Prometheus,
+  Alertmanager, node-exporter and Grafana (about 450 MB of RAM). Alerts (server down, errors, failed
+  backups or restore tests, disk almost full, …) arrive as **System alerts** notifications for the
+  owner (`OWNER_EMAILS`, or the first account): push, email and in-app. Grafana is at
+  `PUBLIC_URL/grafana/`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`. Errors are listed under
+  Settings → System.
 
 ## Backups
 

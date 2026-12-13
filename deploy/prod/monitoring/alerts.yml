@@ -1,0 +1,77 @@
+# Alert rules (SOP §16). Firing alerts go to Alertmanager, which posts them to the API's internal
+# webhook; the owner gets them as "System alerts" notifications (push, email, in-app).
+groups:
+  - name: lifeos
+    rules:
+      - alert: APIDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "LifeOS API is down", description: "Prometheus can't reach the API for 2 minutes." }
+      - alert: WorkerDown
+        expr: up{job="worker"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Background worker is down", description: "Reminders, syncs and backups-related jobs aren't running." }
+      - alert: DependencyDown
+        expr: lifeos_dependency_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.dependency }} is unreachable", description: "The API can't reach {{ $labels.dependency }}." }
+      - alert: HighErrorRate
+        expr: sum(rate(lifeos_http_requests_total{status=~"5.."}[10m])) / clamp_min(sum(rate(lifeos_http_requests_total[10m])), 1e-9) > 0.05 and sum(rate(lifeos_http_requests_total[10m])) > 0.02
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Many server errors", description: "Over 5% of requests failed in the last 10 minutes. See Settings → System." }
+      - alert: SlowAPI
+        expr: histogram_quantile(0.95, sum by (le) (rate(lifeos_http_request_duration_seconds_bucket[10m]))) > 2
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "LifeOS is slow", description: "95% of requests took more than 2 seconds over 15 minutes." }
+      - alert: JobsFailing
+        expr: sum by (type) (increase(lifeos_jobs_total{result="error"}[30m])) > 5
+        labels: { severity: warning }
+        annotations: { summary: "Background job {{ $labels.type }} keeps failing", description: "More than 5 failures in 30 minutes. See Settings → System." }
+      - alert: DeadLetters
+        expr: sum(lifeos_queue_tasks{state="archived"}) > 0 and sum(increase(lifeos_jobs_total{result="error"}[1h])) > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "Jobs gave up after all retries", description: "{{ $value }} tasks are in the dead-letter (archived) queue." }
+      - alert: QueueBacklog
+        expr: sum(lifeos_queue_tasks{state="pending"}) > 100
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Background work is piling up", description: "{{ $value }} tasks waiting for 15 minutes." }
+      - alert: IntegrationBroken
+        expr: sum by (provider) (lifeos_integrations{status=~"error|reauth_required"}) > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.provider }} sync is failing", description: "An integration has been failing for an hour; it may need reconnecting." }
+      - alert: ExternalServiceFailing
+        expr: sum by (service) (rate(lifeos_external_requests_total{result=~"server_error|network_error"}[30m])) / clamp_min(sum by (service) (rate(lifeos_external_requests_total[30m])), 1e-9) > 0.5
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.service }} is failing", description: "Most calls to {{ $labels.service }} failed in the last 30 minutes." }
+      - alert: NotificationsFailing
+        expr: sum by (channel) (increase(lifeos_notifications_delivered_total{result="error"}[1h])) > 3
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.channel }} notifications are failing", description: "Several deliveries failed in the last hour." }
+      - alert: BackupStale
+        expr: time() - lifeos_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "No backup for over a day", description: "The last successful backup is more than 26 hours old." }
+      - alert: RestoreTestFailed
+        expr: lifeos_restore_test_ok == 0
+        labels: { severity: critical }
+        annotations: { summary: "Backup restore test failed", description: "The weekly test couldn't restore the newest backup. Check backups/last-restore-test." }
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} < 0.10
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "Disk almost full", description: "Less than 10% free on the server's disk. Try: docker image prune -f && docker builder prune -f" }
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Server memory almost exhausted", description: "Under 5% of memory available for 15 minutes." }

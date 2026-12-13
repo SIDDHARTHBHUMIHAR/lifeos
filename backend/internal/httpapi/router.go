@@ -26,6 +26,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
+	"github.com/siddharth/lifeos/backend/internal/modules/system"
 	"github.com/siddharth/lifeos/backend/internal/modules/tasks"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
@@ -71,8 +72,11 @@ func NewRouter(d Deps) *gin.Engine {
 		_ = r.SetTrustedProxies(nil)
 	}
 
+	// Error tracking wraps Recovery so it sees the 500 a panic turns into.
+	systemSvc := system.NewService(d.DB, d.Config.OwnerEmails, nil, d.Log)
 	r.Use(
 		middleware.RequestID(),
+		systemSvc.Middleware(),
 		middleware.Recovery(d.Log),
 		middleware.Logger(d.Log),
 		metrics.HTTP(),
@@ -109,6 +113,7 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	integrationsSvc.SetNotifier(notificationsSvc)
 	notifications.NewHandler(notificationsSvc, limiter).RegisterRoutes(v1, requireAuth)
+	system.NewHandler(systemSvc, limiter).RegisterRoutes(v1, requireAuth)
 	financeSvc := finance.NewService(d.DB, notificationsSvc)
 	finance.NewHandler(financeSvc).RegisterRoutes(v1, requireAuth)
 	knowledgeSvc := knowledge.NewService(d.DB)

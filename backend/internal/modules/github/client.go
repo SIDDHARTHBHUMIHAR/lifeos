@@ -16,6 +16,7 @@ import (
 
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 )
 
 const apiVersion = "2022-11-28"
@@ -33,7 +34,7 @@ type Client struct {
 }
 
 func NewClient(cfg config.GitHubConfig) *Client {
-	return &Client{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second}}
+	return &Client{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second, Transport: metrics.Transport("github", nil)}}
 }
 
 // --- OAuth (user authorization of the GitHub App) ---

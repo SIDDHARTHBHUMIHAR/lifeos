@@ -41,6 +41,7 @@ var kinds = []Kind{
 	{notify.KindBudgetAlert, "Budget at 80% / exceeded", true, false, true},
 	{notify.KindSubscriptionRenewal, "Upcoming subscription renewals", true, true, false},
 	{notify.KindWeeklyReport, "Weekly AI report", true, true, true},
+	{notify.KindSystemAlert, "System alerts (server owner)", true, true, true},
 }
 
 type Notification struct {

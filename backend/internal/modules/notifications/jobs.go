@@ -11,6 +11,7 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/siddharth/lifeos/backend/internal/modules/calendar"
+	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
 	"github.com/siddharth/lifeos/backend/internal/platform/notify"
 )
 
@@ -66,7 +67,9 @@ func (s *Service) HandleEmail(ctx context.Context, t *asynq.Task) error {
 	}
 	body += "\n--\nYou can change which emails LifeOS sends under Settings → Notifications.\n"
 
-	if err := s.mailer.Send(ctx, row.Email, "LifeOS: "+row.Title, body); err != nil {
+	err = s.mailer.Send(ctx, row.Email, "LifeOS: "+row.Title, body)
+	metrics.Delivered("email", err)
+	if err != nil {
 		retried, _ := asynq.GetRetryCount(ctx)
 		maxRetry, _ := asynq.GetMaxRetry(ctx)
 		if retried >= maxRetry {
