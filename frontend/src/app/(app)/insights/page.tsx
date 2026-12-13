@@ -13,6 +13,7 @@ const labels: Record<MetricKey, string> = {
   coding: "Coding activity",
   spending: "Spending",
   notes: "Notes written",
+  steps: "Steps",
 };
 
 const statusStyle: Record<GoalForecast["status"], { label: string; icon: string; tone: string }> = {
@@ -47,6 +48,7 @@ export default function InsightsPage() {
     coding: (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)),
     spending: money,
     notes: (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)),
+    steps: (v) => Math.round(v).toLocaleString(),
   };
 
   return (

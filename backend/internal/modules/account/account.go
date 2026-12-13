@@ -23,6 +23,7 @@ import (
 var redact = map[string][]string{
 	"users":              {"password_hash"},
 	"sessions":           {"token_hash"},
+	"api_tokens":         {"token_hash"},
 	"push_subscriptions": {"endpoint", "p256dh", "auth"},
 	"notifications":      {"dedupe_key"},
 }

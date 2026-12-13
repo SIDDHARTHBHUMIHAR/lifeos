@@ -17,6 +17,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/calendar"
 	"github.com/siddharth/lifeos/backend/internal/modules/finance"
+	"github.com/siddharth/lifeos/backend/internal/modules/fitness"
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
 	"github.com/siddharth/lifeos/backend/internal/modules/goals"
 	"github.com/siddharth/lifeos/backend/internal/modules/habits"
@@ -29,6 +30,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/semantic"
 	"github.com/siddharth/lifeos/backend/internal/modules/system"
 	"github.com/siddharth/lifeos/backend/internal/modules/tasks"
+	"github.com/siddharth/lifeos/backend/internal/modules/tokens"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
 	"github.com/siddharth/lifeos/backend/internal/platform/embed"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
@@ -145,6 +147,9 @@ func NewRouter(d Deps) *gin.Engine {
 		})
 	}
 	knowledge.NewHandler(knowledgeSvc).RegisterRoutes(v1, requireAuth)
+	tokensSvc := tokens.NewService(d.DB)
+	tokens.NewHandler(tokensSvc).RegisterRoutes(v1, requireAuth)
+	fitness.NewHandler(fitness.NewService(d.DB), limiter).RegisterRoutes(v1, requireAuth, tokensSvc.Require(tokens.ScopeHealthWrite))
 
 	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)

@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-export type MetricKey = "tasks_done" | "habit_rate" | "coding" | "spending" | "notes";
+export type MetricKey = "tasks_done" | "habit_rate" | "coding" | "spending" | "notes" | "steps";
 
 export type Series = { key: MetricKey; label: string; unit: "count" | "ratio" | "money"; values: (number | null)[]; total: number; mean: number };
 export type Correlation = { pair: [MetricKey, MetricKey]; r: number; days: number; strength: "moderate" | "strong"; direction: "together" | "opposite"; with_a: number; without_a: number; summary: string };
@@ -40,4 +40,5 @@ export const metricColor: Record<MetricKey, string> = {
   coding: "var(--cat-aqua)",
   spending: "var(--cat-yellow)",
   notes: "var(--cat-magenta)",
+  steps: "var(--cat-green)",
 };

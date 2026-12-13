@@ -164,6 +164,15 @@ copy `backups/` back, then `make prod-restore file=…`.
   provider (Groq). Nothing is sent unless you click it. Scanned PDFs (images only) have no
   text to read.
 
+## Fitness (Apple Health)
+
+- Data arrives from an iPhone Shortcut (setup steps: Fitness → iPhone setup). It posts to
+  `/api/v1/fitness/import` with a personal access token; the iPhone needs Tailscale connected.
+- "Last data received" on the Fitness page and each token's "used …" show whether it's working.
+- A lost phone: delete its token on the Fitness page; the Shortcut stops working at once.
+- Running the Shortcut by hand with **Show Result** shows what was saved and which fields
+  were ignored or rejected.
+
 ## Rotating secrets
 
 | Secret | How | Effect |

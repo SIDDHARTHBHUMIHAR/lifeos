@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/siddharth/lifeos/backend/internal/modules/fitness"
 	"github.com/siddharth/lifeos/backend/internal/platform/fields"
 )
 
@@ -41,9 +42,13 @@ type Habit struct {
 	Schedule      string      `json:"schedule"`
 	Weekdays      fields.Ints `gorm:"type:smallint[]" json:"weekdays"`
 	TargetPerWeek *int        `json:"target_per_week"`
-	ArchivedAt    *time.Time  `json:"archived_at"`
-	CreatedAt     time.Time   `json:"created_at"`
-	UpdatedAt     time.Time   `json:"updated_at"`
+	// HealthMetric/HealthTarget: the habit completes itself when the day's Apple Health number
+	// reaches the target (e.g. steps ≥ 8000). Both set or both empty.
+	HealthMetric *string    `json:"health_metric"`
+	HealthTarget *float64   `json:"health_target"`
+	ArchivedAt   *time.Time `json:"archived_at"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 
 	Stats  *Stats   `gorm:"-" json:"stats,omitempty"`
 	Recent []string `gorm:"-" json:"recent_logs"` // logged days in the last 14 days
@@ -68,6 +73,8 @@ type Input struct {
 	TargetPerWeek fields.Optional[int]       `json:"target_per_week"`
 	GoalID        fields.Optional[uuid.UUID] `json:"goal_id"`
 	Archived      fields.Optional[bool]      `json:"archived"`
+	HealthMetric  fields.Optional[string]    `json:"health_metric"`
+	HealthTarget  fields.Optional[float64]   `json:"health_target"`
 }
 
 func (in Input) apply(h *Habit) {
@@ -104,6 +111,18 @@ func (in Input) apply(h *Habit) {
 	if in.GoalID.Set {
 		h.GoalID = in.GoalID.Value
 	}
+	if in.HealthMetric.Set {
+		h.HealthMetric = nil
+		if v := in.HealthMetric.Value; v != nil && *v != "" {
+			h.HealthMetric = v
+		}
+	}
+	if in.HealthTarget.Set {
+		h.HealthTarget = in.HealthTarget.Value
+	}
+	if h.HealthMetric == nil {
+		h.HealthTarget = nil
+	}
 	if in.Archived.Set && in.Archived.Value != nil {
 		if *in.Archived.Value && h.ArchivedAt == nil {
 			now := time.Now().UTC()
@@ -120,6 +139,14 @@ func (h *Habit) validate() error {
 		errs["name"] = "is required"
 	} else if n > 100 {
 		errs["name"] = "must be at most 100 characters"
+	}
+	if h.HealthMetric != nil {
+		switch {
+		case !fitness.HabitMetric(*h.HealthMetric):
+			errs["health_metric"] = "must be one of: steps, distance_km, active_kcal, exercise_min, stand_hours, flights, sleep_hours"
+		case h.HealthTarget == nil || *h.HealthTarget <= 0 || *h.HealthTarget > 200_000:
+			errs["health_target"] = "must be a positive number"
+		}
 	}
 	if !validColors[h.Color] {
 		errs["color"] = "must be one of: blue, orange, aqua, yellow, magenta, green, violet, red"

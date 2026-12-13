@@ -10,6 +10,8 @@ export type Habit = {
   schedule: "daily" | "weekdays" | "weekly";
   weekdays: number[];
   target_per_week: number | null;
+  health_metric: string | null; // completes itself from Apple Health (Fitness)
+  health_target: number | null;
   archived_at: string | null;
   recent_logs: string[];
   stats: {

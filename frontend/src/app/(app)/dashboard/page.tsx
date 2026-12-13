@@ -1,5 +1,6 @@
 "use client";
 
+import { type Summary as FitnessSummary, fitnessApi, formatMetric } from "@/lib/fitness";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ApiStatus } from "@/components/api-status";
@@ -23,6 +24,7 @@ const WIDGETS = [
   { id: "today", title: "Today" },
   { id: "tasks", title: "Tasks" },
   { id: "habits", title: "Habits" },
+  { id: "fitness", title: "Fitness" },
   { id: "upcoming", title: "Upcoming events" },
   { id: "notifications", title: "Notifications" },
   { id: "goals", title: "Goals" },
@@ -63,6 +65,7 @@ export default function DashboardPage() {
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [week, setWeek] = useState<CalendarView | null>(null);
   const [unread, setUnread] = useState<AppNotification[] | null>(null);
+  const [fit, setFit] = useState<FitnessSummary | null>(null);
   const [editing, setEditing] = useState<{ order: WidgetID[]; hidden: Set<WidgetID> } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -79,6 +82,7 @@ export default function DashboardPage() {
     financeApi.summary(new Date().toISOString().slice(0, 7)).then(setMoney).catch(() => setMoney(null));
     goalApi.list().then((g) => setGoals(g.filter((x) => x.status === "active"))).catch(() => setGoals(null));
     notificationApi.list(true).then(setUnread).catch(() => setUnread(null));
+    fitnessApi.summary(7).then(setFit).catch(() => setFit(null));
   }, []);
   useEffect(() => {
     calendarApi.view(localDate(tz), localDate(tz, 7)).then(setWeek).catch(() => setWeek(null));
@@ -157,6 +161,31 @@ export default function DashboardPage() {
                 {habits.done_today}/{habits.due_today} today
               </Big>
               <Sub>{habits.due_today - habits.done_today === 0 ? "All done for today" : `${habits.due_today - habits.done_today} still to do`}</Sub>
+            </>
+          )
+        ) : (
+          <Sub>Loading…</Sub>
+        )}
+      </Widget>
+    ),
+    fitness: () => (
+      <Widget title="Fitness" href="/fitness">
+        {fit ? (
+          !fit.last_import ? (
+            <Sub>Connect Apple Health from your iPhone →</Sub>
+          ) : (
+            <>
+              <Big>{formatMetric("steps", fit.today?.steps)} steps</Big>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full rounded-full transition-[width] duration-1000"
+                  style={{ width: `${Math.min(100, ((fit.today?.steps ?? 0) / fit.goals.steps) * 100)}%`, background: "linear-gradient(90deg, #22c55e, #22d3ee)" }}
+                />
+              </div>
+              <Sub>
+                {formatMetric("active_kcal", fit.today?.active_kcal)} · {formatMetric("exercise_min", fit.today?.exercise_min)} exercise
+                {fit.step_streak > 1 ? ` · 🔥 ${fit.step_streak} days` : ""}
+              </Sub>
             </>
           )
         ) : (

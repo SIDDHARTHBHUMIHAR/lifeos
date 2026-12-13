@@ -39,7 +39,7 @@ export function MiniBars({
         onMouseLeave={() => setHover(null)}
       >
         {values.map((v, i) => (
-          <div key={labels[i]} className="relative flex h-full flex-1 items-end justify-center" onMouseEnter={() => setHover(i)}>
+          <div key={i} className="relative flex h-full flex-1 items-end justify-center" onMouseEnter={() => setHover(i)}>
             <div
               className="w-full max-w-5 rounded-t-[4px]"
               style={{

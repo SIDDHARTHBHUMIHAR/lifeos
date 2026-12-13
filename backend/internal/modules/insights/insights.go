@@ -40,6 +40,7 @@ const (
 	Coding   = "coding"
 	Spending = "spending"
 	Notes    = "notes"
+	Steps    = "steps"
 )
 
 type Series struct {
@@ -180,6 +181,19 @@ func (s *Service) Build(ctx context.Context, userID uuid.UUID, days int, now tim
 		return nil, err
 	}
 	notes := fill(rows)
+	// Steps from Apple Health: only days that were imported have a value.
+	var stepRows []dayCount
+	if err := q.Raw(`SELECT day, steps AS value FROM health_daily WHERE user_id = ? AND steps IS NOT NULL AND day BETWEEN ? AND ?`,
+		userID, from, to).Scan(&stepRows).Error; err != nil {
+		return nil, err
+	}
+	steps := make([]*float64, days)
+	for _, r := range stepRows {
+		if i := idx(r.Day); i >= 0 && i < days {
+			v := r.Value
+			steps[i] = &v
+		}
+	}
 	habits, err := s.habitRates(ctx, userID, start, today, loc)
 	if err != nil {
 		return nil, err
@@ -191,6 +205,9 @@ func (s *Service) Build(ctx context.Context, userID uuid.UUID, days int, now tim
 		series(Coding, "Coding activity", "count", coding),
 		series(Spending, "Spending", "money", spending),
 		series(Notes, "Notes written", "count", notes),
+	}
+	if len(stepRows) > 0 {
+		rep.Series = append(rep.Series, series(Steps, "Steps", "count", steps))
 	}
 	byKey := map[string][]*float64{}
 	for _, s := range rep.Series {
@@ -316,7 +333,7 @@ func weekdayMeans(start time.Time, values []*float64) [7]*float64 {
 // correlations returns the noteworthy Pearson correlations between pairs of series, over the
 // days where both have a value, strongest first.
 func correlations(byKey map[string][]*float64, currency string) []Correlation {
-	keys := []string{Coding, Habits, Tasks, Spending, Notes}
+	keys := []string{Coding, Steps, Habits, Tasks, Spending, Notes}
 	out := []Correlation{}
 	for i := 0; i < len(keys); i++ {
 		for j := i + 1; j < len(keys); j++ {
@@ -342,10 +359,14 @@ func correlations(byKey map[string][]*float64, currency string) []Correlation {
 			if r < 0 {
 				c.Direction = "opposite"
 			}
-			// Compare B on days A happened vs didn't (habits: days with at least half done).
+			// Compare B on days A happened vs didn't (habits: days with at least half done; steps:
+			// days above the user's median, since everyone walks a little every day).
 			threshold := 0.0
-			if a == Habits {
+			switch a {
+			case Habits:
 				threshold = 0.5
+			case Steps:
+				threshold = median(xs)
 			}
 			var with, without []float64
 			for k := range xs {
@@ -357,6 +378,9 @@ func correlations(byKey map[string][]*float64, currency string) []Correlation {
 			}
 			c.WithA, c.WithoutA = round(mean(with), 2), round(mean(without), 2)
 			c.Summary = summarize(a, b, currency, c)
+			if a == Steps {
+				c.Summary = strings.Replace(c.Summary, dayPhrase[Steps], "days you walk more than "+humanNumber(threshold)+" steps", 1)
+			}
 			out = append(out, c)
 		}
 	}
@@ -372,6 +396,7 @@ var dayPhrase = map[string]string{
 	Tasks:    "days you complete tasks",
 	Spending: "days you spend money",
 	Notes:    "days you write notes",
+	Steps:    "days you walk more",
 }
 
 // verbs say what "more" or "less" of each metric means, in the user's words.
@@ -381,6 +406,7 @@ var verbs = map[string][2]string{
 	Coding:   {"code more", "code less"},
 	Spending: {"spend more", "spend less"},
 	Notes:    {"write more notes", "write fewer notes"},
+	Steps:    {"walk more", "walk less"},
 }
 
 func summarize(a, b, currency string, c Correlation) string {
@@ -649,3 +675,14 @@ func round(v float64, places int) float64 {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func median(xs []float64) float64 {
+	s := slices.Clone(xs)
+	slices.Sort(s)
+	if n := len(s); n%2 == 1 {
+		return s[n/2]
+	} else if n > 0 {
+		return (s[n/2-1] + s[n/2]) / 2
+	}
+	return 0
+}

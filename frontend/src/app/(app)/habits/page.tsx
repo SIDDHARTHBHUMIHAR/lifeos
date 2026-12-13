@@ -6,6 +6,17 @@ import { useAuth } from "@/lib/auth";
 import { type Habit, habitApi } from "@/lib/habits";
 import { type Color, colorVar, colors, onColor, todayIn, weekdayNames } from "@/lib/tasks";
 
+// Apple Health numbers a habit can complete itself from (see Fitness), with a sensible default.
+const healthMetrics = [
+  { key: "steps", label: "Steps", unit: "steps", target: 8000 },
+  { key: "exercise_min", label: "Exercise", unit: "min", target: 30 },
+  { key: "active_kcal", label: "Active energy", unit: "kcal", target: 500 },
+  { key: "distance_km", label: "Distance", unit: "km", target: 5 },
+  { key: "flights", label: "Flights climbed", unit: "floors", target: 10 },
+  { key: "stand_hours", label: "Stand", unit: "hours", target: 12 },
+  { key: "sleep_hours", label: "Sleep", unit: "hours", target: 7 },
+];
+
 const input =
   "rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:focus:border-zinc-100";
 
@@ -70,6 +81,7 @@ function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; toda
         ? h.weekdays.map((d) => weekdayNames[d]).join(", ")
         : `${h.target_per_week}× per week · ${h.stats.this_week}/${h.target_per_week} this week`;
   const streak = h.stats.current_streak;
+  const auto = h.health_metric ? healthMetrics.find((m) => m.key === h.health_metric) : null;
 
   return (
     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
@@ -79,6 +91,11 @@ function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; toda
           <span className="truncate">{h.name}</span>
         </div>
         <div className="mt-0.5 text-xs text-zinc-500">
+          {auto && (
+            <span className="mr-1 text-emerald-400" title="Ticked off automatically from Apple Health">
+              ⚡ {auto.label} ≥ {h.health_target?.toLocaleString()} {auto.unit} ·
+            </span>
+          )}
           {scheduleText} · {streak > 0 ? `${streak}-${h.stats.streak_unit} streak` : "no streak yet"} · {Math.round(h.stats.completion_30d * 100)}% last 30 days
         </div>
       </div>
@@ -127,13 +144,22 @@ function NewHabitForm({ onCreated }: { onCreated: () => void }) {
   const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
   const [target, setTarget] = useState(3);
   const [color, setColor] = useState<Color>("aqua");
+  const [healthMetric, setHealthMetric] = useState("");
+  const [healthTarget, setHealthTarget] = useState(8000);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     try {
-      await habitApi.create({ name, color, schedule, ...(schedule === "weekdays" ? { weekdays } : {}), ...(schedule === "weekly" ? { target_per_week: target } : {}) });
+      await habitApi.create({
+        name,
+        color,
+        schedule,
+        ...(schedule === "weekdays" ? { weekdays } : {}),
+        ...(schedule === "weekly" ? { target_per_week: target } : {}),
+        ...(healthMetric ? { health_metric: healthMetric, health_target: healthTarget } : {}),
+      });
       setName("");
       onCreated();
     } catch (err) {
@@ -173,6 +199,32 @@ function NewHabitForm({ onCreated }: { onCreated: () => void }) {
             ))}
           </div>
         )}
+        <label className="flex items-center gap-2 text-sm text-zinc-500">
+          Done automatically when
+          <select
+            value={healthMetric}
+            onChange={(e) => {
+              setHealthMetric(e.target.value);
+              setHealthTarget(healthMetrics.find((m) => m.key === e.target.value)?.target ?? 1);
+            }}
+            className={input}
+            aria-label="Complete from Apple Health"
+          >
+            <option value="">— (I tick it myself)</option>
+            {healthMetrics.map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          {healthMetric && (
+            <>
+              ≥
+              <input type="number" min={0} step="any" value={healthTarget} onChange={(e) => setHealthTarget(Number(e.target.value))} className={`${input} w-24`} aria-label="Target" />
+              {healthMetrics.find((m) => m.key === healthMetric)?.unit}
+            </>
+          )}
+        </label>
         <div className="flex gap-1" role="radiogroup" aria-label="Color">
           {colors.map((c) => (
             <button
