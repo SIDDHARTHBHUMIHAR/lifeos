@@ -26,6 +26,7 @@ fi
 
 decrypt() { # writes the plain dump to stdout
   if [[ $name == *.age ]]; then
+    # shellcheck disable=SC2016 # the script runs (and expands) inside the container
     $P exec -T backup sh -c 'id=$(mktemp) && printf "%s\n" "$BACKUP_IDENTITY" > "$id" && age -d -i "$id" "/backups/db/$1"; rc=$?; rm -f "$id"; exit $rc' sh "$name"
   else
     cat "backups/db/$name" # a plain dump from before backups were encrypted

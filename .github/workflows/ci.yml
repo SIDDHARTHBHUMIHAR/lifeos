@@ -83,7 +83,7 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: gosec (static analysis of the Go code; any finding fails the build)
         working-directory: backend
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.22.4 -fmt=text ./...
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -fmt=text ./...
 
   deploy-config:
     name: Deploy config (shellcheck, compose)
