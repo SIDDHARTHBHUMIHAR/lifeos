@@ -72,6 +72,19 @@ jobs:
       - working-directory: backend
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
+  security-sast:
+    name: Security (gosec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: gosec (static analysis of the Go code; any finding fails the build)
+        working-directory: backend
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.22.4 -fmt=text ./...
+
   deploy-config:
     name: Deploy config (shellcheck, compose)
     runs-on: ubuntu-latest
@@ -120,7 +133,7 @@ jobs:
     name: Docker images
     # Images are only published when every check passed: the deployer treats "image exists" as
     # "this commit is safe to deploy".
-    needs: [backend, frontend, backend-vulns, deploy-config]
+    needs: [backend, frontend, backend-vulns, deploy-config, security-sast]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -148,6 +161,21 @@ jobs:
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=ref,event=tag
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+      - name: Build for scanning
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.component == 'backup' && 'deploy/prod/backup' || matrix.component }}
+          load: true
+          tags: lifeos-scan:${{ matrix.component }}
+          build-args: ${{ matrix.component == 'frontend' && 'NEXT_PUBLIC_API_URL=/api/v1' || format('VERSION={0}', github.ref_type == 'tag' && github.ref_name || github.sha) }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+      - name: Trivy (known vulnerabilities in the image; critical/high with a fix fail the build)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: lifeos-scan:${{ matrix.component }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.component == 'backup' && 'deploy/prod/backup' || matrix.component }}
@@ -158,6 +186,54 @@ jobs:
           build-args: ${{ matrix.component == 'frontend' && 'NEXT_PUBLIC_API_URL=/api/v1' || format('VERSION={0}', github.ref_type == 'tag' && github.ref_name || github.sha) }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+  security-dast:
+    name: Security (OWASP ZAP baseline against the running stack)
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start the production stack from this commit's images
+        working-directory: deploy/prod
+        run: |
+          registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
+          keys=$(docker run --rm --entrypoint age-keygen "$registry/lifeos-backup:sha-$GITHUB_SHA" 2>&1)
+          cat > .env <<ENV
+          LIFEOS_PROJECT=ci
+          REGISTRY=$registry
+          IMAGE_TAG=sha-$GITHUB_SHA
+          PUBLIC_URL=http://localhost:8088
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          REDIS_PASSWORD=$(openssl rand -hex 16)
+          ENCRYPTION_KEYS=k1:$(openssl rand -base64 32)
+          GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          BACKUP_RECIPIENT=$(sed -n 's/.*public key: //p' <<<"$keys")
+          BACKUP_IDENTITY=$(grep '^AGE-SECRET-KEY-' <<<"$keys")
+          ENV
+          sed -i 's/^ *//' .env
+          mkdir -p backups
+          docker compose up -d --no-build
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8088/api/v1/health/ready && break; sleep 3; done
+          curl -sf http://localhost:8088/api/v1/health/ready
+      - name: ZAP baseline (passive scan; warnings are reported, failures fail the build)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8088 -m 3 -I -r zap-report.html -J zap-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-report
+          path: zap/
 
   release:
     name: GitHub Release (self-hosting bundle)
