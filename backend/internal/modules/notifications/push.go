@@ -176,7 +176,7 @@ func (s *Service) HandlePush(ctx context.Context, t *asynq.Task) error {
 			continue
 		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
-		res.Body.Close()
+		_ = res.Body.Close()
 		switch {
 		case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
 			s.db.WithContext(ctx).Delete(&PushSubscription{}, "id = ?", sub.ID)

@@ -180,7 +180,9 @@ func (s *Service) scanTaskReminders(ctx context.Context, now time.Time) error {
 		}
 		h, m := defaultTaskReminderHour, 0
 		if t.DueTime != nil {
-			fmt.Sscanf(*t.DueTime, "%d:%d", &h, &m)
+			if _, err := fmt.Sscanf(*t.DueTime, "%d:%d", &h, &m); err != nil {
+				h, m = defaultTaskReminderHour, 0 // unreadable time: remind at the default hour
+			}
 		}
 		fireAt := time.Date(t.DueDate.Year(), t.DueDate.Month(), t.DueDate.Day(), h, m, 0, 0, loc)
 		if fireAt.After(now) || !fireAt.After(now.Add(-lateTolerance)) {

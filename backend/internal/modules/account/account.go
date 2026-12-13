@@ -114,7 +114,7 @@ func (s *Service) Export(ctx context.Context, userID uuid.UUID, w io.Writer) err
 		if err == nil {
 			_, err = io.Copy(dst, src)
 		}
-		src.Close()
+		_ = src.Close() // read-only file; a close error can't lose data
 		if err != nil {
 			return err
 		}

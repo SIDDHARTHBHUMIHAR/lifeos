@@ -284,7 +284,7 @@ func (s *Service) enqueueSync(ctx context.Context, integrationID uuid.UUID, trig
 }
 
 func (s *Service) saveCredentials(ctx context.Context, integrationID uuid.UUID, c *Credentials) error {
-	plaintext, err := json.Marshal(c)
+	plaintext, err := json.Marshal(c) // #nosec G117 -- serialised only to be sealed (AES-256-GCM) on the next line
 	if err != nil {
 		return err
 	}

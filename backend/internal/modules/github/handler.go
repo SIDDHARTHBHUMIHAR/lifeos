@@ -74,6 +74,8 @@ func (h *Handler) start(c *gin.Context, mode string, userID uuid.UUID) {
 		response.Internal(c)
 		return
 	}
+	// #nosec G124 -- Secure comes from SESSION_COOKIE_SECURE, which production refuses to run without
+	// (config.validateProduction); only local development runs over plain http.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name: stateCookie, Value: state, Path: callbackPath, MaxAge: int(stateTTL.Seconds()),
 		HttpOnly: true, Secure: h.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode,
@@ -83,7 +85,9 @@ func (h *Handler) start(c *gin.Context, mode string, userID uuid.UUID) {
 
 func (h *Handler) Callback(c *gin.Context) {
 	cookieState, _ := c.Cookie(stateCookie)
-	http.SetCookie(c.Writer, &http.Cookie{Name: stateCookie, Path: callbackPath, MaxAge: -1, HttpOnly: true, Secure: h.cfg.Auth.CookieSecure})
+	// #nosec G124 -- Secure comes from SESSION_COOKIE_SECURE, which production refuses to run without
+	// (config.validateProduction); only local development runs over plain http.
+	http.SetCookie(c.Writer, &http.Cookie{Name: stateCookie, Path: callbackPath, MaxAge: -1, HttpOnly: true, Secure: h.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 
 	state := c.Query("state")
 	if c.Query("error") != "" {

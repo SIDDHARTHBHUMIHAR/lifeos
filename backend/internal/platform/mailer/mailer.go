@@ -60,7 +60,7 @@ func (m *Mailer) Send(ctx context.Context, to, subject, body string) error {
 	}
 	c, err := smtp.NewClient(conn, m.cfg.Host)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return fmt.Errorf("mailer: %w", err)
 	}
 	defer c.Close()

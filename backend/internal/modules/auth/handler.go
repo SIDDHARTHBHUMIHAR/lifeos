@@ -125,6 +125,8 @@ func (h *Handler) CurrentUser(c *gin.Context) (uuid.UUID, bool) {
 }
 
 func (h *Handler) setCookie(c *gin.Context, token string) {
+	// #nosec G124 -- Secure comes from SESSION_COOKIE_SECURE, which production refuses to run without
+	// (config.validateProduction); only local development runs over plain http.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     h.cfg.CookieName,
 		Value:    token,
@@ -138,6 +140,8 @@ func (h *Handler) setCookie(c *gin.Context, token string) {
 }
 
 func (h *Handler) clearCookie(c *gin.Context) {
+	// #nosec G124 -- Secure comes from SESSION_COOKIE_SECURE, which production refuses to run without
+	// (config.validateProduction); only local development runs over plain http.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     h.cfg.CookieName,
 		Value:    "",

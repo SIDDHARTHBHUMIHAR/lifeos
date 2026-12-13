@@ -74,6 +74,8 @@ func (h *Handler) Delete(c *gin.Context) {
 		response.Internal(c)
 		return
 	}
+	// #nosec G124 -- Secure comes from SESSION_COOKIE_SECURE, which production refuses to run without
+	// (config.validateProduction); only local development runs over plain http.
 	http.SetCookie(c.Writer, &http.Cookie{Name: h.cookie.CookieName, Value: "", Path: "/", Domain: h.cookie.CookieDomain,
 		MaxAge: -1, HttpOnly: true, Secure: h.cookie.CookieSecure, SameSite: http.SameSiteLaxMode})
 	response.NoContent(c)

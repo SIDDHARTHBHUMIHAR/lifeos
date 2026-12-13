@@ -57,7 +57,7 @@ func VerifyPassword(password, encoded string) (bool, error) {
 		return false, errMalformedHash
 	}
 	want, err := b64.DecodeString(parts[5])
-	if err != nil {
+	if err != nil || len(want) < 16 || len(want) > 128 { // our hashes are 32 bytes
 		return false, errMalformedHash
 	}
 	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want)))

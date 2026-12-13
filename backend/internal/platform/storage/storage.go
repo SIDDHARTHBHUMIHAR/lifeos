@@ -97,7 +97,7 @@ func (l *Local) Open(_ context.Context, key string) (io.ReadSeekCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(p)
+	f, err := os.Open(p) // #nosec G304 -- p is under the storage root: path() only accepts keys matching validKey
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrNotFound
 	}

@@ -28,7 +28,7 @@ func Start(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	s := &Server{ln: ln}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 	go s.serve()
 	return s
 }
@@ -55,7 +55,7 @@ func (s *Server) serve() {
 func (s *Server) handle(conn net.Conn) {
 	defer conn.Close()
 	r := bufio.NewReader(conn)
-	reply := func(line string) { conn.Write([]byte(line + "\r\n")) }
+	reply := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
 	reply("220 mailertest ready")
 	var msg Message
 	for {
