@@ -62,6 +62,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
+      {params.get("deleted") === "1" && (
+        <p role="status" className="mb-4 rounded-lg bg-zinc-100 px-4 py-3 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+          Your account and all its data have been deleted.
+        </p>
+      )}
       <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
 
       {githubEnabled && (

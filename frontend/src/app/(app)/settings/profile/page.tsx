@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AccountData } from "@/components/account-data";
 import { SettingsNav } from "@/components/settings-nav";
 import { api, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -73,6 +74,7 @@ export default function ProfileSettingsPage() {
           {message && <span className="text-sm text-zinc-500">{message}</span>}
         </div>
       </form>
+      {user && <AccountData email={user.email} />}
     </div>
   );
 }

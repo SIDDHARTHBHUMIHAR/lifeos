@@ -256,3 +256,45 @@ func (s *Service) LinkIdentity(ctx context.Context, userID uuid.UUID, id Externa
 		UserID: userID, Provider: id.Provider, ProviderUserID: id.ProviderUserID, ProviderLogin: optional(id.Login),
 	})
 }
+
+// ErrConfirmationFailed means the password (or, for accounts without one, the typed email)
+// didn't match.
+var ErrConfirmationFailed = errors.New("confirmation failed")
+
+// ConfirmOwner checks a destructive request really comes from the account owner: their
+// password, or for accounts created through GitHub (no password) their email address typed out.
+func (s *Service) ConfirmOwner(ctx context.Context, userID uuid.UUID, password, email string) error {
+	var u struct {
+		Email        string
+		PasswordHash *string
+	}
+	if err := s.repo.db.WithContext(ctx).Raw(`SELECT email, password_hash FROM users WHERE id = ?`, userID).Scan(&u).Error; err != nil {
+		return err
+	}
+	if u.PasswordHash != nil {
+		ok, err := VerifyPassword(password, *u.PasswordHash)
+		if err != nil || !ok {
+			return ErrConfirmationFailed
+		}
+		return nil
+	}
+	if !strings.EqualFold(strings.TrimSpace(email), u.Email) {
+		return ErrConfirmationFailed
+	}
+	return nil
+}
+
+// PurgeSessions ends every session of a user, including cached ones in Redis (which would
+// otherwise keep authenticating until they expire).
+func (s *Service) PurgeSessions(ctx context.Context, userID uuid.UUID) error {
+	var hashes [][]byte
+	if err := s.repo.db.WithContext(ctx).Raw(`SELECT token_hash FROM sessions WHERE user_id = ?`, userID).Scan(&hashes).Error; err != nil {
+		return err
+	}
+	for _, h := range hashes {
+		if err := s.rdb.Del(ctx, cacheKey(h)).Err(); err != nil {
+			return err
+		}
+	}
+	return s.repo.db.WithContext(ctx).Exec(`DELETE FROM sessions WHERE user_id = ?`, userID).Error
+}

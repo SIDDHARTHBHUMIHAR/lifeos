@@ -11,6 +11,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/middleware"
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
+	"github.com/siddharth/lifeos/backend/internal/modules/account"
 	"github.com/siddharth/lifeos/backend/internal/modules/analytics"
 	"github.com/siddharth/lifeos/backend/internal/modules/assistant"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
@@ -119,6 +120,7 @@ func NewRouter(d Deps) *gin.Engine {
 			d.Log.Error("document storage unavailable; uploads disabled", "error", err)
 		}
 	}
+	account.NewHandler(account.NewService(d.DB, authSvc, integrationsSvc, store, d.Log), d.Config.Auth, limiter).RegisterRoutes(v1, requireAuth)
 	if store != nil {
 		knowledgeSvc.WithStorage(store, knowledge.DocumentLimits{
 			MaxBytes:   int64(d.Config.Storage.MaxFileMB) << 20,

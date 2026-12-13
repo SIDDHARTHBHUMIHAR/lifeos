@@ -56,7 +56,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] Frontend container in Compose (Next.js standalone image)
 - [x] CI: GitHub Actions (gofmt, tidy, vet, race tests with Postgres/Redis, govulncheck, lint, typecheck, build, npm audit, images to GHCR tagged `sha-<commit>`)
 - [x] Dependabot for Go, npm, Actions and Docker base images
-- [ ] Push to GitHub and confirm the first CI run is green
+- [x] Push to GitHub and confirm the first CI run is green
 - [x] Upgrade Go toolchain to 1.27.5 and make govulncheck blocking
 
 ## Phase 2 – Developer Command Center
@@ -82,7 +82,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **4c. CSV import**: any bank's CSV (delimiter + BOM handling, header-based column guess, 11 date formats, signed or debit/credit amounts, exact decimal parsing incl. Indian grouping / Dr-Cr / parentheses), dry-run review with per-line errors, fingerprint dedupe (re-import adds nothing; identical same-day rows kept), categories learned from history, import batches with undo; 2 MB / 5,000 rows limits
 - [x] **4d. Knowledge hub**: Markdown notes (pin, tags, title from first line, safe rendering via react-markdown, no raw HTML), bookmarks (http(s) only, read/unread, no server-side fetch to avoid SSRF), learning resources (book/course/article/video/podcast, want → in progress → done with auto dates from progress, ratings), unified full-text search (generated tsvectors, prefix tsquery from sanitized tokens, ranked, highlighted snippets HTML-escaped server-side)
 - [x] **4e. Documents**: local-disk storage behind a `storage.Store` interface (server-generated keys, atomic writes, 0600 files), streamed multipart uploads, type sniffed from bytes (PDF / PNG / JPEG / WebP / text; markup refused), 20 MB per file + per-user quota, downloads with sandbox CSP + nosniff + range support (verified inline in Chrome's PDF viewer), attach to notes, included in search; Docker volume `uploads`
-- [ ] Account deletion must also remove stored files (when account deletion lands)
+- [x] Account deletion also removes stored files (hardening H1)
 
 ## Phase 5 – AI Assistant
 
@@ -113,4 +113,12 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 
 - [x] **8a. Insights** (`/insights`, `GET /api/v1/insights?days=30..365`): daily series of tasks completed, habit completion (scheduled habits only), coding activity, spending and notes in the user's timezone; weekday profiles ("best day"); correlations between areas (Pearson over shared days, shown only with ≥14 active days, ≥5 non-zero days per series and |r| ≥ 0.3) with a plain-language "on days you code, you complete more tasks: 2.7 vs 0.5" comparison; 12-month timeline; goal forecasts (progress vs a steady pace to the deadline, projected finish, needed pace per week). Pure SQL/Go, no AI. Verified with a seeded year of patterned data (dev DB account `insights-demo@example.com`): the planted patterns were found
 - [x] **8b. Self-hosting package**: `lifeos` CLI (install with domain/Let's Encrypt, Tailscale or localhost; update with backup + automatic rollback that prints the API's error; status/start/stop/logs/backup/restore), version stamped into builds (`/health/live`), API image ships `vapidkeys` (no Go on the host), parameterized compose (+ `compose.public.yml` for 80/443), production allows `http://localhost`, tags `v*` publish versioned images and a GitHub Release bundle; `docs/self-hosting.md`. Verified with a fresh install from a source-free bundle (40 s to healthy, sign-up/tasks/Insights/service worker over `http://localhost`, backup, no-op update, refused install over an existing installation's data, and a real failed update to an older incompatible release rolled back with the cause shown)
-- [ ] First release (`v1.0.0`): owner's decision on tagging and on making the images public
+- [x] First release `v1.0.0` (2026-12-13); images kept private by the owner's choice
+
+## Hardening (SOP gaps, owner's order: 1–4 and 9 first)
+
+- [x] **H1. Data export and account deletion** (§13): `GET /users/me/export` streams a ZIP of every user-owned table (found from the schema, so new modules are included automatically) as JSON plus uploaded documents, leaving out the password hash, session/push secrets and encrypted tokens; `DELETE /users/me` confirms with the password (or the email for GitHub-only accounts), revokes connected services, purges sessions including Redis-cached ones, deletes stored files, then the user row (every table cascades). Settings → Profile → Your data
+- [ ] **H2. Encrypted backups, RPO/RTO, scheduled restore tests** (§13, §17)
+- [ ] **H3. Alerting and error tracking** (§5, §16)
+- [ ] **H4. Metrics: DB, Redis, queue depth, sync failures, external APIs, notifications** (§16)
+- [ ] **H5. Security testing in CI** (§13)
