@@ -65,6 +65,10 @@ groups:
         expr: lifeos_restore_test_ok == 0
         labels: { severity: critical }
         annotations: { summary: "Backup restore test failed", description: "The weekly test couldn't restore the newest backup. Check backups/last-restore-test." }
+      - alert: StagingFailed
+        expr: lifeos_staging_ok == 0
+        labels: { severity: warning }
+        annotations: { summary: "A new version failed its staging check", description: "Commit {{ $labels.commit }} didn't pass staging (migrations on a copy of production data + smoke tests), so it can't be released. See deploy.log." }
       - alert: DiskSpaceLow
         expr: node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} < 0.10
         for: 10m

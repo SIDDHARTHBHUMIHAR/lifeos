@@ -29,3 +29,4 @@ deploy/prod/.deployed
 deploy/prod/.failed
 deploy/prod/.autodeploy.lock
 deploy/prod/deploy.log
+deploy/prod/.staging/

@@ -3,7 +3,7 @@ COMPOSE := docker compose -f deploy/docker-compose.yml
 # Load .env (if present) into recipes that run on the host.
 ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down prod-deploy prod-restart api worker web test test-integration lint
+.PHONY: help infra-up infra-down up down logs migrate migrate-status migrate-down migration vapid-keys prod-init prod-up prod-down prod-logs prod-ps prod-backup prod-restore prod-monitoring-up prod-monitoring-down prod-deploy prod-restart release staging-status api worker web test test-integration lint
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n", $$1, $$2}'
@@ -43,7 +43,22 @@ PROD := docker compose --env-file $(PROD_DIR)/.env -f $(PROD_DIR)/compose.yml
 prod-init: ## Production: first-time install in $(PROD_HOME) (generates .env, starts the stack)
 	$(PROD_DIR)/lifeos install
 
-prod-deploy: ## Production: deploy the newest green main commit now (cron does this every 5 min)
+release: ## Approve a release: tag the current main commit (must have passed staging); production updates within minutes
+	@test -z "$$(git status --porcelain)" || { echo "Commit or stash your changes first."; exit 1; }
+	@git fetch -q origin main --tags
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" || { echo "HEAD isn't origin/main: push (or check out main) first."; exit 1; }
+	@s=$(PROD_DIR)/.staging/$$(git rev-parse HEAD); \
+	  if ! grep -q '^ok' $$s 2>/dev/null; then echo "This commit hasn't passed staging yet ($$(cat $$s 2>/dev/null || echo 'not staged; wait for CI and the next cron run, or: make prod-deploy'))."; exit 1; fi
+	@last=$$(git tag -l 'v*' --sort=-version:refname | head -1); last=$${last:-v0.0.0}; \
+	  next=$${VERSION:-$$(echo $$last | awk -F. -v OFS=. '{sub(/^v/,"",$$1); $$3=$$3+1; print "v"$$1,$$2,$$3}')}; \
+	  printf 'Release %s (was %s)? [y/N] ' "$$next" "$$last"; read ok; [ "$$ok" = y ] || exit 1; \
+	  git tag -a "$$next" -m "LifeOS $$next" && git push -q origin "$$next" && \
+	  echo "Tagged $$next. Production deploys it on the next run (every 5 min); see $(PROD_DIR)/deploy.log."
+
+staging-status: ## Show the staging result of recent main commits
+	@for c in $$(git log --format=%H -8 origin/main); do printf '%s %s\n' "$$(git log -1 --format='%h %s' $$c | cut -c1-60)" "$$(cat $(PROD_DIR)/.staging/$$c 2>/dev/null | cut -c1-60 || echo '-')"; done
+
+prod-deploy: ## Production: run the deployer now (stages new commits; deploys an approved release; cron runs it every 5 min)
 	$(PROD_DIR)/autodeploy.sh
 
 prod-restart: ## Production: apply .env changes to the deployed release (no build, no new images)

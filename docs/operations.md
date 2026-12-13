@@ -33,19 +33,34 @@ postgres · redis · worker · backup (nightly) · [prometheus · grafana: optio
 The stack restarts by itself after a reboot: Docker starts at boot and every service uses
 `restart: unless-stopped`.
 
-## Deployments (automatic)
+## Deployments: staging, then your approval
 
-Push to `main` → CI runs every check → only then it publishes `lifeos-api` and `lifeos-web` images
-tagged `sha-<commit>` → within 5 minutes cron on this PC runs `~/lifeos-prod/deploy/prod/autodeploy.sh`:
-it checks out that commit in `~/lifeos-prod`, pulls exactly those images, restarts the stack and
-waits for the health check. If it isn't healthy it **rolls back** to the previous release and
-won't retry that commit (a newer commit will be tried).
+1. **CI.** Pushing to `main` runs every check. Only then are the `lifeos-api`, `lifeos-web` and
+   `lifeos-backup` images published, tagged `sha-<commit>`.
+2. **Staging, automatic.** Within 5 minutes, cron runs `autodeploy.sh` on this PC. It starts the
+   newest published commit as a throwaway **`lifeos-staging`** stack:
+   - It restores a **copy of the latest production backup**, so database migrations run against
+     real data.
+   - It starts everything except the worker, with fresh keys: no production encryption key and no
+     push, email or AI keys. It can't sync integrations or notify anyone.
+   - Smoke tests run: login page, manifest, sign-up, create a task, read tasks, calendar, money,
+     notes, Insights and export, then delete the account.
+   - The stack is deleted. The result is written to `.staging/<commit>`; `make staging-status`
+     shows recent ones. A failure raises the **StagingFailed** alert.
+3. **Release, your approval.** `make release` (from the dev checkout, on an up-to-date `main`)
+   refuses unless the commit passed staging. It then asks for confirmation and pushes a version
+   tag (next patch version, or `make release VERSION=v1.4.0`). On the next run, production
+   deploys **exactly the images staging tested**, then waits for the health check. If the check
+   fails it **rolls back**, and that release isn't retried.
 
-- What's deployed: `cat ~/lifeos-prod/deploy/prod/.deployed`; history: `~/lifeos-prod/deploy/prod/deploy.log`.
-- Deploy now instead of waiting: `make prod-deploy`.
-- Pause deploys: comment out the line in `crontab -e`.
-- Database migrations run forward only, so keep them backward compatible for one release
-  (add columns/tables first, remove old ones in a later release); a rollback only swaps the app.
+- Production never moves to an older commit than the one it runs.
+- What's running: `cat ~/lifeos-prod/deploy/prod/.deployed-version`. History:
+  `~/lifeos-prod/deploy/prod/deploy.log`.
+- Run the deployer now instead of waiting: `make prod-deploy`. Pause it: comment out the line in
+  `crontab -e`.
+- Database migrations run forward only, so keep them backward compatible for one release (add
+  columns and tables first, remove old ones in a later release). A rollback only swaps the app.
+- Staging needs about 700 MB of free memory; when there's less, it's postponed to a later run.
 
 One-time setup (already done on this PC):
 
