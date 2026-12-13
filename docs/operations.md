@@ -18,7 +18,7 @@ postgres · redis · worker · backup (nightly) · [prometheus · grafana: optio
    - `curl -fsSL https://tailscale.com/install.sh | sh` then `sudo tailscale up`, and log in.
    - In <https://login.tailscale.com/admin/dns>: enable **MagicDNS** and **HTTPS Certificates**.
    - Install the Tailscale app on your phone and sign in with the same account.
-2. **Secrets**: `make prod-init` writes `~/lifeos-prod/deploy/prod/.env` with generated passwords and keys,
+2. **Install**: `make prod-init` runs `~/lifeos-prod/deploy/prod/lifeos install`, which writes `.env` with generated passwords and keys,
    reusing the AI key from the dev `.env`. It never overwrites an existing file.
    Set `PUBLIC_URL` to `https://<this machine's MagicDNS name>`. The name is on the **Machines**
    page of the Tailscale admin console, e.g. `https://yourpc.tail1234.ts.net`. If Tailscale was

@@ -61,6 +61,11 @@ latest_release() {
 cmd_install() {
   preflight
   [[ -f .env ]] && die ".env already exists: LifeOS is installed here (use './lifeos update' or './lifeos start')"
+  # The name keys the Docker volumes: never attach to another installation's data.
+  local project=${LIFEOS_PROJECT:-lifeos}
+  if docker volume inspect "${project}_pgdata" >/dev/null 2>&1; then
+    die "an installation named '$project' already exists on this machine; choose another name: LIFEOS_PROJECT=lifeos2 ./lifeos install"
+  fi
   local version registry mode url site bind files
   version=${LIFEOS_VERSION:-$(cat VERSION 2>/dev/null || true)}
   version=${version:-$(latest_release)}
@@ -97,6 +102,7 @@ cmd_install() {
   cat > .env <<ENV
 # LifeOS settings and secrets (generated $(date -u +%Y-%m-%d)). Keep this file private and keep a
 # copy with your backups: ENCRYPTION_KEYS is needed to read stored integration tokens.
+LIFEOS_PROJECT=$project
 PUBLIC_URL=$url
 REGISTRY=$registry
 IMAGE_TAG=$version
@@ -156,7 +162,9 @@ cmd_update() {
     say "Now running $target."
     return
   fi
-  say "Update failed; going back to $current."
+  say "Update failed. The API's last messages:"
+  compose logs --no-log-prefix --tail=5 api 2>/dev/null | sed 's/^/  /' || true
+  say "Going back to $current."
   env_set IMAGE_TAG "$current"
   compose up -d --no-build --remove-orphans && healthy && die "rolled back to $current"
   die "rollback failed too; see './lifeos logs'"
