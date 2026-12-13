@@ -172,6 +172,12 @@ type apiResponse struct {
 
 func (a *testAPI) do(method, path string, body any) apiResponse {
 	a.t.Helper()
+	return a.doWith(method, path, body, nil)
+}
+
+// doWith is do with extra request headers.
+func (a *testAPI) doWith(method, path string, body any, headers map[string]string) apiResponse {
+	a.t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
 		_ = json.NewEncoder(&buf).Encode(body)
@@ -179,6 +185,9 @@ func (a *testAPI) do(method, path string, body any) apiResponse {
 	req := httptest.NewRequest(method, path, &buf)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", testOrigin)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 	if a.cookie != nil {
 		req.AddCookie(a.cookie)
 	}

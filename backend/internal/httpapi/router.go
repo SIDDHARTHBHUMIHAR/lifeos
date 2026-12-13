@@ -93,7 +93,15 @@ func NewRouter(d Deps) *gin.Engine {
 	usersRepo := users.NewRepository(d.DB)
 	authSvc := auth.NewService(auth.NewRepository(d.DB), usersRepo, d.Redis, d.Log, d.Config.Auth.SessionTTL)
 	authHandler := auth.NewHandler(authSvc, d.Config.Auth, limiter)
-	requireAuth := authHandler.RequireAuth()
+	// Every protected route: authenticate, then (for versioned updates sending If-Match) check
+	// the record hasn't changed since the client loaded it.
+	authOnly, ifMatch := authHandler.RequireAuth(), middleware.IfMatch(d.DB)
+	requireAuth := func(c *gin.Context) {
+		authOnly(c)
+		if !c.IsAborted() {
+			ifMatch(c)
+		}
+	}
 
 	v1 := r.Group("/api/v1")
 	health.NewHandler(d.DB, d.Redis).RegisterRoutes(v1)

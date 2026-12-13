@@ -55,7 +55,8 @@ func (h *Handler) RequireAuth() gin.HandlerFunc {
 			return
 		}
 		authctx.Set(c, userID, sessionID)
-		c.Next()
+		// No c.Next(): Gin continues the chain on return, and checks composed after this one
+		// (e.g. If-Match in the router) must run before the handler, not after it.
 	}
 }
 
