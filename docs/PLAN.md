@@ -126,7 +126,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 ## Remaining SOP features
 
 - [x] **Dashboard customisation** (§6.1): show/hide and reorder widgets (Customize; keyboard- and phone-friendly ↑/↓), saved on the profile (`dashboard` JSON, ids validated by shape so new widgets need no backend change), new widgets appended automatically; new widgets from the SOP list: Today (events + tasks due), Upcoming events (7 days), Notifications (unread)
-- [ ] GitHub advanced analytics (§6.2)
+- [x] **GitHub advanced analytics** (§6.2): release tracking (synced per repository, permission-tolerant), repository health 0–100 / A–F from five self-explaining signals (recent push, CI success rate of the last 20 runs, PRs open over 2 weeks, open issue backlog, recent releases), project activity reports (weekly commits, PRs opened/merged, issues opened/closed, releases; 4–52 weeks) with releases, multi-repository overview on the Developer page (weakest first). Found on the way: GORM maps `StalePRs` to `stale_p_rs`, so raw-scan structs now name their columns
 - [ ] Offline edits and conflict resolution (§7.3)
 - [ ] Semantic search and AI document summaries (§6.6)
 - [ ] Staging environment and production approval (§14.2, §15)

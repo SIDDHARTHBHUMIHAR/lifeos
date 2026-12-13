@@ -45,6 +45,8 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, requireAuth gin.HandlerFun
 	g.GET("/install-url", h.GetInstallURL)
 	g.GET("/overview", h.GetOverview)
 	g.GET("/repositories", h.GetRepositories)
+	g.GET("/health", h.GetHealth)
+	g.GET("/repositories/:id/report", h.GetReport)
 	g.GET("/activity", h.GetActivity)
 	g.GET("/workflow-runs", h.GetWorkflowRuns)
 	g.GET("/contributions", h.GetContributions)
@@ -149,6 +151,27 @@ func (h *Handler) GetOverview(c *gin.Context) {
 func (h *Handler) GetRepositories(c *gin.Context) {
 	repos, err := h.svc.Repositories(c.Request.Context(), authctx.UserID(c))
 	h.reply(c, repos, err)
+}
+
+func (h *Handler) GetHealth(c *gin.Context) {
+	list, err := h.svc.Health(c.Request.Context(), authctx.UserID(c))
+	h.reply(c, list, err)
+}
+
+// GetReport is a project activity report: weekly activity (?weeks=4..52, default 12), releases
+// and health of one repository.
+func (h *Handler) GetReport(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		response.NotFound(c, "repository not found")
+		return
+	}
+	rep, err := h.svc.Report(c.Request.Context(), authctx.UserID(c), id, intQuery(c, "weeks", 12, 4, 52))
+	if errors.Is(err, ErrNotFound) {
+		response.NotFound(c, "repository not found")
+		return
+	}
+	h.reply(c, rep, err)
 }
 
 func (h *Handler) GetActivity(c *gin.Context) {

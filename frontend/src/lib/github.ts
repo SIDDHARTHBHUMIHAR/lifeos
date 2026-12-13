@@ -72,3 +72,27 @@ export type WorkflowRun = {
   html_url: string;
   updated_at: string;
 };
+
+export type HealthSignal = { key: string; label: string; status: "good" | "warn" | "bad" | "neutral"; detail: string; points: number; max: number };
+export type Release = { id?: string; tag_name: string; name: string | null; draft: boolean; prerelease: boolean; html_url: string; published_at: string | null };
+export type RepoHealth = {
+  repository_id: string;
+  full_name: string;
+  html_url: string;
+  archived: boolean;
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F";
+  signals: HealthSignal[];
+  last_release: Release | null;
+  days_since_push: number | null;
+};
+export type WeekActivity = {
+  week_start: string;
+  commits: number;
+  pull_requests_opened: number;
+  pull_requests_merged: number;
+  issues_opened: number;
+  issues_closed: number;
+  releases: number;
+};
+export type RepoReport = { health: RepoHealth; weeks: WeekActivity[]; releases: Release[] };

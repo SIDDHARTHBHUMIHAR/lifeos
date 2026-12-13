@@ -112,3 +112,18 @@ type ContributionDay struct {
 }
 
 func (ContributionDay) TableName() string { return "github_contribution_days" }
+
+type Release struct {
+	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	RepositoryID uuid.UUID  `gorm:"type:uuid" json:"repository_id"`
+	UserID       uuid.UUID  `gorm:"type:uuid" json:"-"`
+	GitHubID     int64      `gorm:"column:github_id" json:"-"`
+	TagName      string     `json:"tag_name"`
+	Name         *string    `json:"name"`
+	Draft        bool       `json:"draft"`
+	Prerelease   bool       `json:"prerelease"`
+	HTMLURL      string     `json:"html_url"`
+	PublishedAt  *time.Time `json:"published_at"`
+}
+
+func (Release) TableName() string { return "github_releases" }

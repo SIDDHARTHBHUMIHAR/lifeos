@@ -93,6 +93,12 @@ func (s *Store) UpsertWorkflowRuns(ctx context.Context, rows []WorkflowRun) erro
 	})
 }
 
+func (s *Store) UpsertReleases(ctx context.Context, rows []Release) error {
+	return upsert(ctx, s.db, rows, []string{"repository_id", "github_id"}, []string{
+		"tag_name", "name", "draft", "prerelease", "published_at",
+	})
+}
+
 func (s *Store) UpsertContributionDays(ctx context.Context, rows []ContributionDay) error {
 	return upsert(ctx, s.db, rows, []string{"integration_id", "day"}, []string{"count"})
 }

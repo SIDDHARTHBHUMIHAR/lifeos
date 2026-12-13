@@ -145,6 +145,11 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 			"id": 31, "name": "CI", "event": "push", "status": "completed", "conclusion": "failure",
 			"head_branch": "main", "html_url": "https://github.com/r/31", "updated_at": now.Add(-time.Hour),
 		}}})
+	case "/repos/octocat/active/releases":
+		write([]map[string]any{
+			{"id": 41, "tag_name": "v1.2.0", "name": "Spring", "draft": false, "prerelease": false, "html_url": "https://github.com/rel/41", "published_at": now.AddDate(0, 0, -10)},
+			{"id": 42, "tag_name": "v1.3.0-draft", "name": "", "draft": true, "html_url": "https://github.com/rel/42"},
+		})
 	case "/graphql":
 		days := []map[string]any{}
 		for i := 2; i >= 0; i-- {
@@ -554,5 +559,74 @@ func TestGitHubSyncSkipsDataWithoutPermission(t *testing.T) {
 	g.db.Raw(`SELECT body FROM notifications WHERE title = 'GitHub: LifeOS can''t read workflow runs'`).Scan(&body)
 	if !strings.Contains(body, `"Actions"`) || !strings.Contains(body, "on /repos/octocat/active/actions/runs: Resource not accessible by integration") {
 		t.Errorf("notification body: %s", body)
+	}
+}
+
+func TestGitHubHealthAndReports(t *testing.T) {
+	g := newGitHubTest(t)
+	g.oauthRoundTrip("/api/v1/auth/github/login", "good-code", nil)
+	if err := g.svc.RunSync(context.Background(), g.integrationID("mona@example.com"), integrations.TriggerConnect, 1); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+	health := g.do("GET", "/api/v1/github/health", nil)
+	if health.status != 200 {
+		t.Fatalf("health: %d %v", health.status, health.body)
+	}
+	var active map[string]any
+	for _, h := range health.body["data"].([]any) {
+		if m := h.(map[string]any); m["full_name"] == "octocat/active" {
+			active = m
+		}
+	}
+	if active == nil {
+		t.Fatalf("no health for octocat/active: %v", health.body)
+	}
+	signals := map[string]map[string]any{}
+	for _, s := range active["signals"].([]any) {
+		m := s.(map[string]any)
+		signals[m["key"].(string)] = m
+	}
+	// Pushed an hour ago, its only CI run failed, the open PR is new, a release 10 days ago.
+	if signals["activity"]["status"] != "good" || signals["ci"]["status"] != "bad" || signals["pull_requests"]["status"] != "good" || signals["releases"]["status"] != "good" {
+		t.Errorf("signals: %v", signals)
+	}
+	if !strings.Contains(signals["pull_requests"]["detail"].(string), "(1 open)") { // counts actually scanned
+		t.Errorf("pull request detail: %v", signals["pull_requests"]["detail"])
+	}
+	if !strings.Contains(signals["ci"]["detail"].(string), "0% of the last 1 runs") {
+		t.Errorf("ci detail: %v", signals["ci"]["detail"])
+	}
+	if lr := active["last_release"].(map[string]any); lr["tag_name"] != "v1.2.0" { // the draft is ignored
+		t.Errorf("last release: %v", lr)
+	}
+	if active["score"] != float64(25+5+20+15+15) || active["grade"] != "B" { // 80: grade B (70–84)
+		t.Errorf("score %v grade %v", active["score"], active["grade"])
+	}
+
+	// Project activity report: weekly buckets plus releases.
+	rep := g.do("GET", "/api/v1/github/repositories/"+active["repository_id"].(string)+"/report?weeks=4", nil)
+	if rep.status != 200 {
+		t.Fatalf("report: %d %v", rep.status, rep.body)
+	}
+	weeks := rep.data()["weeks"].([]any)
+	tot := map[string]float64{}
+	for _, w := range weeks {
+		for k, v := range w.(map[string]any) {
+			if f, ok := v.(float64); ok {
+				tot[k] += f
+			}
+		}
+	}
+	if len(weeks) != 4 || tot["commits"] != 2 || tot["pull_requests_opened"] != 2 || tot["pull_requests_merged"] != 1 || tot["releases"] != 1 {
+		t.Errorf("weeks: %d totals %v", len(weeks), tot)
+	}
+	if rels := rep.data()["releases"].([]any); len(rels) != 2 {
+		t.Errorf("releases: %v", rels)
+	}
+	// Another user can't read it.
+	other := g.as()
+	other.register("nosy@example.com")
+	if r := other.do("GET", "/api/v1/github/repositories/"+active["repository_id"].(string)+"/report", nil); r.status != 404 {
+		t.Errorf("other user report: %d", r.status)
 	}
 }

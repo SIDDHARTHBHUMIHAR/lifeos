@@ -72,6 +72,16 @@ type ghIssue struct {
 	PullRequest *struct{}  `json:"pull_request"` // set on issues that are really PRs
 }
 
+type ghRelease struct {
+	ID          int64      `json:"id"`
+	TagName     string     `json:"tag_name"`
+	Name        string     `json:"name"`
+	Draft       bool       `json:"draft"`
+	Prerelease  bool       `json:"prerelease"`
+	HTMLURL     string     `json:"html_url"`
+	PublishedAt *time.Time `json:"published_at"`
+}
+
 type ghWorkflowRuns struct {
 	WorkflowRuns []struct {
 		ID           int64      `json:"id"`

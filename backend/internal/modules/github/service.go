@@ -209,6 +209,14 @@ func (s *Service) Repositories(ctx context.Context, userID uuid.UUID) ([]Reposit
 	return s.store.ListRepositories(ctx, userID)
 }
 
+func (s *Service) Health(ctx context.Context, userID uuid.UUID) ([]RepoHealth, error) {
+	return s.store.Health(ctx, userID, time.Now().UTC())
+}
+
+func (s *Service) Report(ctx context.Context, userID, repoID uuid.UUID, weeks int) (*RepoReport, error) {
+	return s.store.Report(ctx, userID, repoID, weeks, time.Now().UTC())
+}
+
 func (s *Service) Activity(ctx context.Context, userID uuid.UUID, limit int) ([]ActivityItem, error) {
 	return s.store.RecentActivity(ctx, userID, limit)
 }

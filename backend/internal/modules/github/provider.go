@@ -265,6 +265,23 @@ func (r *syncRun) syncRepository(ctx context.Context, gr ghRepo, repoID uuid.UUI
 	}
 	r.stats["workflow_runs"] += len(rows)
 	r.notifyFailures(ctx, gr, rows)
+
+	// Latest releases (release tracking); drafts are only visible with push access.
+	var releases []ghRelease
+	if err := r.get(ctx, base+"/releases?per_page=10", &releases); err != nil && !errors.Is(err, errNotFound) {
+		if err := r.optional(ctx, "releases", "Contents", err); err != nil {
+			return err
+		}
+	}
+	rels := make([]Release, 0, len(releases))
+	for _, rl := range releases {
+		rels = append(rels, Release{RepositoryID: repoID, UserID: integ.UserID, GitHubID: rl.ID, TagName: truncate(rl.TagName, 200),
+			Name: optional(truncate(rl.Name, 200)), Draft: rl.Draft, Prerelease: rl.Prerelease, HTMLURL: rl.HTMLURL, PublishedAt: rl.PublishedAt})
+	}
+	if err := r.p.store.UpsertReleases(ctx, rels); err != nil {
+		return err
+	}
+	r.stats["releases"] += len(rels)
 	return nil
 }
 
