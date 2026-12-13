@@ -45,6 +45,9 @@ type Document struct {
 	SHA256      string     `gorm:"column:sha256" json:"sha256"`
 	StorageKey  string     `json:"-"`
 	CreatedAt   time.Time  `json:"created_at"`
+	// AI summary (POST /knowledge/documents/:id/summary), nil until written.
+	Summary      *string    `json:"summary"`
+	SummarizedAt *time.Time `json:"summarized_at"`
 }
 
 type DocumentLimits struct {

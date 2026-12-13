@@ -71,6 +71,8 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:lifeos@example.com}
       AI_MESSAGES_PER_MINUTE: ${AI_MESSAGES_PER_MINUTE:-4}
       AI_MESSAGES_PER_DAY: ${AI_MESSAGES_PER_DAY:-150}
+      # Semantic search: `docker compose --profile semantic up -d` starts the local model.
+      EMBED_URL: ${EMBED_URL-http://embeddings/v1}
     volumes:
       - uploads:/data/uploads
     ports:
@@ -85,11 +87,22 @@ services:
     build: ../backend
     entrypoint: ["/usr/local/bin/worker"]
     environment: *backend-env
+    volumes:
+      - uploads:/data/uploads:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
+    profiles: [semantic]
+    command: ["--model-id", "BAAI/bge-small-en-v1.5", "--max-batch-tokens", "2048", "--max-concurrent-requests", "4",
+              "--max-client-batch-size", "16", "--tokenization-workers", "1"]
+    volumes:
+      - embedmodels:/data
+    mem_limit: 512m
 
   web:
     build:
@@ -102,6 +115,7 @@ services:
       - api
 
 volumes:
+  embedmodels: # the local embedding model (semantic search)
   uploads: # documents (decision 22); back this up with the database
   pgdata:
   redisdata:

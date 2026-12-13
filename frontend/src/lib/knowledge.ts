@@ -20,7 +20,18 @@ export type Resource = {
   started_on: string | null;
   finished_on: string | null;
 };
-export type Document = { id: string; note_id: string | null; filename: string; content_type: string; size_bytes: number; created_at: string };
+export type Document = {
+  id: string;
+  note_id: string | null;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
+  summary: string | null;
+  summarized_at: string | null;
+};
+export type DocumentSummary = { summary: string; summarized_at: string; truncated: boolean };
+export type SemanticStatus = { enabled: boolean; indexed: number; total: number };
 export type StorageUsage = { used_bytes: number; quota_bytes: number; max_file_bytes: number };
 
 export const documentURL = (id: string, download = false) => `${API_URL}/knowledge/documents/${id}/content${download ? "?download=1" : ""}`;
@@ -46,7 +57,7 @@ export function formatBytes(n: number): string {
   return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
-export type SearchHit = { kind: "note" | "bookmark" | "resource" | "document"; id: string; title: string; snippet: string; url: string | null; rank: number };
+export type SearchHit = { kind: "note" | "bookmark" | "resource" | "document"; id: string; title: string; snippet: string; url: string | null; rank: number; match: "words" | "meaning" | "both" };
 
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
@@ -64,6 +75,8 @@ export const knowledgeApi = {
   documents: (query = "") => api<Document[]>(`/knowledge/documents?page_size=200&${query}`),
   usage: () => api<StorageUsage>("/knowledge/documents/usage"),
   updateDocument: (id: string, body: { filename?: string; note_id?: string | null }) => api<Document>(`/knowledge/documents/${id}`, json("PATCH", body)),
+  summarize: (id: string) => api<DocumentSummary>(`/knowledge/documents/${id}/summary`, { method: "POST" }),
+  semantic: () => api<SemanticStatus>("/knowledge/semantic"),
   deleteDocument: (id: string) => api<void>(`/knowledge/documents/${id}`, { method: "DELETE" }),
   resources: (query = "") => api<Resource[]>(`/knowledge/resources?page_size=200&${query}`),
   saveResource: (id: string | null, body: Partial<Resource>) =>

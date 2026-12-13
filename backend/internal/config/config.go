@@ -33,6 +33,7 @@ type Config struct {
 	SMTP        SMTPConfig
 	Storage     StorageConfig
 	AI          AIConfig
+	Embed       EmbedConfig
 	Push        PushConfig
 	// MetricsAddr is the internal listener for Prometheus metrics (e.g. ":9090"); empty: off.
 	MetricsAddr string
@@ -52,6 +53,13 @@ type PushConfig struct {
 }
 
 func (p PushConfig) Enabled() bool { return p.PublicKey != "" && p.PrivateKey != "" }
+
+// EmbedConfig points at an OpenAI-compatible embeddings endpoint for semantic search
+// (decision 29); empty URL: keyword search only.
+type EmbedConfig struct {
+	URL   string
+	Model string
+}
 
 // AIConfig selects an OpenAI-compatible chat-completions provider (decision 23). Groq's free
 // tier by default; leave AI_API_KEY empty to disable the assistant.
@@ -207,6 +215,10 @@ func Load() (*Config, error) {
 		ReasoningEffort: getEnvRaw("AI_REASONING_EFFORT", "low"),
 		MessagesPerMin:  getEnvInt("AI_MESSAGES_PER_MINUTE", 4),
 		MessagesPerDay:  getEnvInt("AI_MESSAGES_PER_DAY", 150),
+	}
+	cfg.Embed = EmbedConfig{
+		URL:   strings.TrimRight(os.Getenv("EMBED_URL"), "/"),
+		Model: getEnv("EMBED_MODEL", "BAAI/bge-small-en-v1.5"),
 	}
 	cfg.LeetCode = LeetCodeConfig{
 		SyncEnabled: getEnvBool("LEETCODE_SYNC_ENABLED", true),

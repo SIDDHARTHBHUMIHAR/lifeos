@@ -18,15 +18,18 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
+	"github.com/siddharth/lifeos/backend/internal/modules/semantic"
 	"github.com/siddharth/lifeos/backend/internal/modules/system"
 	"github.com/siddharth/lifeos/backend/internal/platform/buildinfo"
 	"github.com/siddharth/lifeos/backend/internal/platform/cache"
 	"github.com/siddharth/lifeos/backend/internal/platform/database"
+	"github.com/siddharth/lifeos/backend/internal/platform/embed"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/llm"
 	"github.com/siddharth/lifeos/backend/internal/platform/logger"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
 	"github.com/siddharth/lifeos/backend/internal/platform/metrics"
+	"github.com/siddharth/lifeos/backend/internal/platform/storage"
 	"github.com/siddharth/lifeos/backend/internal/providers"
 )
 
@@ -137,6 +140,12 @@ func run() error {
 	}
 	reporter := assistant.NewReporter(db, aiClient, knowledge.NewService(db), notificationsSvc, log)
 	mux.HandleFunc(assistant.TypeWeeklyReports, reporter.HandleWeeklyReports)
+	var docs storage.Store
+	if local, err := storage.NewLocal(cfg.Storage.Dir); err == nil {
+		docs = local
+	}
+	semanticSvc := semantic.NewService(db, embed.New(cfg.Embed.URL, cfg.Embed.Model), docs, log)
+	mux.HandleFunc(semantic.TypeIndex, semanticSvc.HandleIndex)
 
 	server := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:     cfg.WorkerConcurrency,
@@ -158,7 +167,7 @@ func run() error {
 	}
 
 	// Reminders are checked every minute; digests hourly (each user picks their local hour).
-	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals, "10 * * * *": assistant.TypeWeeklyReports} {
+	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals, "10 * * * *": assistant.TypeWeeklyReports, "@every 2m": semantic.TypeIndex} {
 		if _, err := scheduler.Register(spec, asynq.NewTask(task, nil), asynq.Unique(50*time.Second), asynq.MaxRetry(1)); err != nil {
 			return err
 		}

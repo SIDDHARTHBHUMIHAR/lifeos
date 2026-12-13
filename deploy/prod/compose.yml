@@ -35,6 +35,9 @@ x-backend-env: &backend-env
   AI_REASONING_EFFORT: ${AI_REASONING_EFFORT-low}
   AI_MESSAGES_PER_MINUTE: ${AI_MESSAGES_PER_MINUTE:-4}
   AI_MESSAGES_PER_DAY: ${AI_MESSAGES_PER_DAY:-150}
+  # Semantic search (decision 29): the local embeddings service below. EMBED_URL= turns it off.
+  EMBED_URL: ${EMBED_URL-http://embeddings/v1}
+  EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-small-en-v1.5}
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:lifeos@example.com}
@@ -106,10 +109,24 @@ services:
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/worker"]
     environment: *backend-env
+    volumes:
+      - uploads:/data/uploads:ro # document text for search
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     mem_limit: 256m
+    logging: *logging
+
+  # Local embedding model for semantic search: text never leaves this machine. The model
+  # (~130 MB) is downloaded once into the volume. Small batches keep memory near 350 MB.
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
+    restart: unless-stopped
+    command: ["--model-id", "${EMBED_MODEL:-BAAI/bge-small-en-v1.5}", "--max-batch-tokens", "2048",
+              "--max-concurrent-requests", "4", "--max-client-batch-size", "16", "--tokenization-workers", "1"]
+    volumes:
+      - embedmodels:/data
+    mem_limit: 512m
     logging: *logging
 
   web:
@@ -244,6 +261,7 @@ services:
     logging: *logging
 
 volumes:
+  embedmodels: # the local embedding model (semantic search)
   alertdata:
   promdata:
   grafanadata:

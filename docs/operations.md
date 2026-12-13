@@ -150,6 +150,20 @@ copy `backups/` back, then `make prod-restore file=…`.
 - All metrics (`api:9090`, `worker:9090`, `node-exporter:9100`) and the webhook are only
   reachable inside Docker.
 
+## Semantic search
+
+- The `embeddings` service runs a small local model (BAAI/bge-small-en-v1.5, about 350 MB of
+  memory). The model is downloaded once (about 130 MB) into the `embedmodels` volume.
+- The worker indexes new and changed notes, bookmarks, learning items and documents every
+  2 minutes. Indexed text never leaves this PC. Knowledge search shows how many items are
+  indexed so far.
+- If the service is down, search keeps working by words only.
+- To turn it off and free the memory: set `EMBED_URL=` in `.env`, run `make prod-restart`, then
+  `docker compose -p lifeos-prod stop embeddings`.
+- "Summarize with AI" on a document sends its text (up to about 12,000 characters) to the AI
+  provider (Groq). Nothing is sent unless you click it. Scanned PDFs (images only) have no
+  text to read.
+
 ## Rotating secrets
 
 | Secret | How | Effect |

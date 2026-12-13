@@ -26,9 +26,11 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
+	"github.com/siddharth/lifeos/backend/internal/modules/semantic"
 	"github.com/siddharth/lifeos/backend/internal/modules/system"
 	"github.com/siddharth/lifeos/backend/internal/modules/tasks"
 	"github.com/siddharth/lifeos/backend/internal/modules/users"
+	"github.com/siddharth/lifeos/backend/internal/platform/embed"
 	"github.com/siddharth/lifeos/backend/internal/platform/encryption"
 	"github.com/siddharth/lifeos/backend/internal/platform/llm"
 	"github.com/siddharth/lifeos/backend/internal/platform/mailer"
@@ -48,6 +50,8 @@ type Deps struct {
 	Providers []integrations.Provider
 	// LLM is optional; built from Config.AI when nil (tests inject a client for a fake server).
 	LLM *llm.Client
+	// Embed is optional; built from Config.Embed when nil (tests inject one for a fake server).
+	Embed *embed.Client
 	// Storage is optional; a local store at Config.Storage.Dir is used when nil.
 	Storage storage.Store
 	// Notifications is optional; one is built from Config.SMTP when nil.
@@ -177,6 +181,13 @@ func NewRouter(d Deps) *gin.Engine {
 	if aiClient == nil && d.Config.AI.Enabled() {
 		aiClient = llm.New(llm.Config{BaseURL: d.Config.AI.BaseURL, APIKey: d.Config.AI.APIKey, Model: d.Config.AI.Model, Temperature: 0.2, ReasoningEffort: d.Config.AI.ReasoningEffort})
 	}
+	embedClient := d.Embed
+	if embedClient == nil {
+		embedClient = embed.New(d.Config.Embed.URL, d.Config.Embed.Model)
+	}
+	semanticSvc := semantic.NewService(d.DB, embedClient, store, d.Log)
+	knowledgeSvc.WithSemantic(semanticSvc)
+	semantic.NewHandler(semanticSvc, aiClient, limiter).RegisterRoutes(v1, requireAuth)
 	assistant.NewHandler(
 		assistant.NewService(d.DB, aiClient, aiTools, limiter, assistant.Limits{PerMinute: d.Config.AI.MessagesPerMin, PerDay: d.Config.AI.MessagesPerDay}, d.Log),
 		assistant.NewReporter(d.DB, aiClient, knowledgeSvc, notificationsSvc, d.Log),

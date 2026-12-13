@@ -6,7 +6,7 @@ import { BookmarksPanel } from "@/components/knowledge/bookmarks-panel";
 import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { LearningPanel } from "@/components/knowledge/learning-panel";
 import { NotesPanel } from "@/components/knowledge/notes-panel";
-import { type SearchHit, documentURL, knowledgeApi } from "@/lib/knowledge";
+import { type SearchHit, type SemanticStatus, documentURL, knowledgeApi } from "@/lib/knowledge";
 
 const tabs = [
   { key: "notes", label: "Notes" },
@@ -34,6 +34,10 @@ function Knowledge() {
   const tab = (tabs.find((t) => t.key === params.get("tab"))?.key ?? "notes") as Tab;
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [semantic, setSemantic] = useState<SemanticStatus | null>(null);
+  useEffect(() => {
+    knowledgeApi.semantic().then(setSemantic).catch(() => {});
+  }, []);
 
   // Debounced global search.
   useEffect(() => {
@@ -59,16 +63,24 @@ function Knowledge() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search notes, bookmarks and learning…"
+            placeholder={semantic?.enabled ? "Search by words or meaning…" : "Search notes, bookmarks and learning…"}
             className="w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:focus:border-zinc-100"
             aria-label="Search knowledge"
           />
           {showHits && (
             <div className="absolute right-0 z-20 mt-1 max-h-96 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-950">
               {showHits.length === 0 && <p className="px-4 py-3 text-sm text-zinc-500">No matches.</p>}
+              {semantic?.enabled && semantic.indexed < semantic.total && (
+                <p className="border-b border-zinc-100 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-900">
+                  Indexing for meaning: {semantic.indexed} of {semantic.total} items so far.
+                </p>
+              )}
               {showHits.map((h) => (
                 <button key={h.kind + h.id} onClick={() => openHit(h)} className="block w-full px-4 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900">
-                  <span className="text-[10px] uppercase tracking-wide text-zinc-500">{h.kind}</span>
+                  <span className="text-[10px] uppercase tracking-wide text-zinc-500">
+                    {h.kind}
+                    {h.match === "meaning" && <span className="ml-2 normal-case tracking-normal">· similar meaning</span>}
+                  </span>
                   <span className="block truncate text-sm font-medium">{h.title}</span>
                   {h.snippet && <span className="line-clamp-2 block text-xs text-zinc-500" dangerouslySetInnerHTML={{ __html: safeSnippet(h.snippet) }} />}
                 </button>

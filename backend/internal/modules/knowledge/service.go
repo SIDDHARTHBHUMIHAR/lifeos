@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,15 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 
+	"github.com/siddharth/lifeos/backend/internal/modules/semantic"
 	"github.com/siddharth/lifeos/backend/internal/platform/fields"
 	"github.com/siddharth/lifeos/backend/internal/platform/storage"
 )
 
 type Service struct {
-	db     *gorm.DB
-	store  storage.Store // nil until WithStorage
-	limits DocumentLimits
+	db       *gorm.DB
+	store    storage.Store // nil until WithStorage
+	limits   DocumentLimits
+	semantic *semantic.Service // nil: keyword search only
 }
+
+// WithSemantic adds search by meaning to Search (results merged with the keyword ones).
+func (s *Service) WithSemantic(sem *semantic.Service) { s.semantic = sem }
 
 func NewService(db *gorm.DB) *Service {
 	return &Service{db: db}
@@ -181,12 +187,13 @@ func (s *Service) DeleteResource(ctx context.Context, userID, id uuid.UUID) erro
 // --- search ---
 
 type SearchHit struct {
-	Kind    string    `json:"kind"` // note | bookmark | resource
+	Kind    string    `json:"kind"` // note | bookmark | resource | document
 	ID      uuid.UUID `json:"id"`
 	Title   string    `json:"title"`
 	Snippet string    `json:"snippet"` // contains <mark>…</mark> around matches; everything else is escaped
 	URL     *string   `json:"url"`
 	Rank    float64   `json:"rank"`
+	Match   string    `json:"match"` // words | meaning | both
 }
 
 var reToken = regexp.MustCompile(`[\p{L}\p{N}]+`)
@@ -203,7 +210,96 @@ func tsQuery(q string) string {
 // headline options: the source text is HTML-escaped first, so only our <mark> tags are markup.
 const headline = `ts_headline('english', %s, to_tsquery('english', @q), 'StartSel=<mark>, StopSel=</mark>, MaxWords=30, MinWords=12, MaxFragments=2')`
 
+// Search finds knowledge by words (full-text) and, when semantic search is on, by meaning;
+// the two rankings are merged with reciprocal rank fusion.
 func (s *Service) Search(ctx context.Context, userID uuid.UUID, query string, limit int) ([]SearchHit, error) {
+	words, err := s.searchWords(ctx, userID, query, limit*2)
+	if err != nil {
+		return nil, err
+	}
+	for i := range words {
+		words[i].Match = "words"
+	}
+	if s.semantic == nil || !s.semantic.Enabled() || len(strings.TrimSpace(query)) < 3 {
+		return words[:min(len(words), limit)], nil
+	}
+	meaning, err := s.semantic.Search(ctx, userID, query, limit*2)
+	if err != nil {
+		// The model being down must not break search: fall back to words.
+		return words[:min(len(words), limit)], nil //nolint:nilerr
+	}
+	const k = 60.0
+	score := map[string]float64{}
+	byKey := map[string]SearchHit{}
+	for i, h := range words {
+		key := h.Kind + h.ID.String()
+		score[key] += 1 / (k + float64(i+1))
+		byKey[key] = h
+	}
+	var missing []semantic.Hit
+	for i, h := range meaning {
+		key := h.Kind + h.ID.String()
+		score[key] += 1 / (k + float64(i+1))
+		if hit, ok := byKey[key]; ok {
+			hit.Match = "both"
+			byKey[key] = hit
+		} else {
+			missing = append(missing, h)
+		}
+	}
+	if err := s.titles(ctx, userID, missing, byKey); err != nil {
+		return nil, err
+	}
+	out := make([]SearchHit, 0, len(byKey))
+	for key, h := range byKey {
+		h.Rank = score[key]
+		out = append(out, h)
+	}
+	slices.SortFunc(out, func(a, b SearchHit) int {
+		switch {
+		case a.Rank > b.Rank:
+			return -1
+		case a.Rank < b.Rank:
+			return 1
+		}
+		return 0
+	})
+	return out[:min(len(out), limit)], nil
+}
+
+// titles fills in title and link for results found only by meaning (still scoped to the user).
+func (s *Service) titles(ctx context.Context, userID uuid.UUID, hits []semantic.Hit, into map[string]SearchHit) error {
+	for _, h := range hits {
+		var row struct {
+			Title string
+			URL   *string
+		}
+		var q string
+		switch h.Kind {
+		case "note":
+			q = `SELECT title, NULL AS url FROM notes WHERE id = ? AND user_id = ?`
+		case "bookmark":
+			q = `SELECT title, url FROM bookmarks WHERE id = ? AND user_id = ?`
+		case "resource":
+			q = `SELECT title, url FROM learning_resources WHERE id = ? AND user_id = ?`
+		case "document":
+			q = `SELECT filename AS title, NULL AS url FROM documents WHERE id = ? AND user_id = ?`
+		default:
+			continue
+		}
+		res := s.db.WithContext(ctx).Raw(q, h.ID, userID).Scan(&row)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			continue // deleted since it was indexed
+		}
+		into[h.Kind+h.ID.String()] = SearchHit{Kind: h.Kind, ID: h.ID, Title: row.Title, URL: row.URL, Snippet: h.Snippet, Match: "meaning"}
+	}
+	return nil
+}
+
+func (s *Service) searchWords(ctx context.Context, userID uuid.UUID, query string, limit int) ([]SearchHit, error) {
 	tsq := tsQuery(query)
 	hits := []SearchHit{}
 	if tsq == "" {
