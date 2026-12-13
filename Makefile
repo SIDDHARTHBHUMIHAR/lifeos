@@ -49,6 +49,8 @@ release: ## Approve a release: tag the current main commit (must have passed sta
 	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" || { echo "HEAD isn't origin/main: push (or check out main) first."; exit 1; }
 	@s=$(PROD_DIR)/.staging/$$(git rev-parse HEAD); \
 	  if ! grep -q '^ok' $$s 2>/dev/null; then echo "This commit hasn't passed staging yet ($$(cat $$s 2>/dev/null || echo 'not staged; wait for CI and the next cron run, or: make prod-deploy'))."; exit 1; fi
+	@t=$$(git tag -l 'v*' --points-at HEAD | head -1); \
+	  if [ -n "$$t" ]; then echo "This commit is already released as $$t."; exit 1; fi
 	@last=$$(git tag -l 'v*' --sort=-version:refname | head -1); last=$${last:-v0.0.0}; \
 	  next=$${VERSION:-$$(echo $$last | awk -F. -v OFS=. '{sub(/^v/,"",$$1); $$3=$$3+1; print "v"$$1,$$2,$$3}')}; \
 	  printf 'Release %s (was %s)? [y/N] ' "$$next" "$$last"; read ok; [ "$$ok" = y ] || exit 1; \
