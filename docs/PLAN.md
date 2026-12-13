@@ -122,3 +122,11 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 - [x] **H3. Alerting and error tracking** (§5, §16): 15 Prometheus alert rules (API/worker/dependency down, error rate, latency, failing jobs, dead letters, backlog, broken integrations, failing outside services and notifications, stale backup, failed restore test, disk <10%, memory) → Alertmanager → API internal webhook (token) → "System alerts" notification to the owner(s) (push/email/in-app, deduplicated); error tracking groups server errors, panics, failed jobs and browser errors (ids/emails scrubbed) in `error_events`, shown on the owner-only Settings → System page
 - [x] **H4. Metrics** (§16): DB pool stats, Postgres/Redis up, queue depth by state (incl. dead letters), integrations by status, sync runs, outside-service calls by result (GitHub, LeetCode, AI, push), email/push delivery, build version, host disk/memory (node-exporter), backup age and restore-test result (textfile metrics written by the backup scripts)
 - [x] **H5. Security testing in CI** (§13): gosec over all Go code (14 findings triaged: real ones fixed, by-design ones justified in code); Trivy on every image before publishing (fixed: backup image moved off postgres:16-alpine whose gosu had 26 Go CVEs; npm removed from the web runtime, 22 tar CVEs; apk upgrade in both, now 0 critical/high); OWASP ZAP baseline against the full stack started from the commit's images; images publish only after all of these plus govulncheck and npm audit pass
+
+## Remaining SOP features
+
+- [x] **Dashboard customisation** (§6.1): show/hide and reorder widgets (Customize; keyboard- and phone-friendly ↑/↓), saved on the profile (`dashboard` JSON, ids validated by shape so new widgets need no backend change), new widgets appended automatically; new widgets from the SOP list: Today (events + tasks due), Upcoming events (7 days), Notifications (unread)
+- [ ] GitHub advanced analytics (§6.2)
+- [ ] Offline edits and conflict resolution (§7.3)
+- [ ] Semantic search and AI document summaries (§6.6)
+- [ ] Staging environment and production approval (§14.2, §15)

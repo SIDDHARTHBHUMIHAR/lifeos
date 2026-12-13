@@ -2,6 +2,7 @@ package users
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 
@@ -38,6 +39,12 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 	var in UpdateInput
 	if !request.BindJSON(c, &in) {
 		return
+	}
+	if in.Dashboard != nil {
+		if err := in.Dashboard.Validate(); err != nil {
+			response.Error(c, http.StatusUnprocessableEntity, "validation_failed", "request validation failed", map[string]string{"dashboard": err.Error()})
+			return
+		}
 	}
 	u, err := h.svc.Update(c.Request.Context(), authctx.UserID(c), in)
 	if err != nil {

@@ -10,7 +10,7 @@ export type User = {
   email: string;
   display_name: string;
   created_at: string;
-  profile?: { timezone: string; currency: string; avatar_url: string | null; bio: string | null };
+  profile?: { timezone: string; currency: string; avatar_url: string | null; bio: string | null; dashboard?: { order: string[]; hidden: string[] } };
 };
 
 type AuthState = {

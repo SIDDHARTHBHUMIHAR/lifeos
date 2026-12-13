@@ -65,6 +65,9 @@ func (r *Repository) Update(ctx context.Context, id uuid.UUID, in UpdateInput) e
 		if in.Bio != nil {
 			profile["bio"] = nullIfEmpty(*in.Bio)
 		}
+		if in.Dashboard != nil {
+			profile["dashboard"] = *in.Dashboard
+		}
 		if len(profile) == 0 {
 			return nil
 		}
