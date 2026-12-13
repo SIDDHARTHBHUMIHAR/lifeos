@@ -8,7 +8,7 @@ import { type AppNotification, notificationApi } from "@/lib/notifications";
 
 const POLL_MS = 60_000;
 
-export function NotificationBell() {
+export function NotificationBell({ align = "right" }: { align?: "left" | "right" }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -80,7 +80,9 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-950">
+        <div
+          className={`absolute ${align === "left" ? "left-0" : "right-0"} z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] animate-rise rounded-xl border border-zinc-200 bg-white shadow-2xl shadow-black/60 backdrop-blur-xl dark:border-white/10 dark:bg-[#0e0e16]/95`}
+        >
           <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
             <span className="text-sm font-semibold">Notifications</span>
             {unread > 0 && (

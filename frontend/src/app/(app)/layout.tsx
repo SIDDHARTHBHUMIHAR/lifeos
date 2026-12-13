@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { DesktopNav, MobileNav } from "@/components/app-nav";
+import { Logo, MobileNav, Sidebar } from "@/components/app-nav";
 import { NotificationBell } from "@/components/notification-bell";
 import { OfflineBanner } from "@/components/offline-banner";
 import { OutboxSync } from "@/components/outbox-sync";
@@ -33,7 +33,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (loading || !user) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-zinc-500">Loading…</div>;
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+        <span className="animate-pulse">
+          <Logo size="lg" />
+        </span>
+        <span className="shimmer text-sm">Loading your day…</span>
+      </div>
+    );
   }
 
   async function onLogout() {
@@ -42,26 +49,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-[var(--background)]/95 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-zinc-800">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex min-w-0 items-center gap-6">
-            <Link href="/dashboard" className="font-semibold tracking-tight">
-              LifeOS
-            </Link>
-            <DesktopNav />
-          </div>
-          <div className="flex shrink-0 items-center gap-3 text-sm">
-            <NotificationBell />
-            <span className="hidden text-zinc-500 2xl:inline">{user.email}</span>
-            <button onClick={onLogout} className="hidden font-medium hover:underline lg:inline">
-              Sign out
-            </button>
-          </div>
+      <Sidebar email={user.email} onLogout={onLogout} bell={<NotificationBell align="left" />} />
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07070d]/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+        <div className="flex h-14 items-center justify-between gap-4 px-4">
+          <Link href="/dashboard" aria-label="LifeOS home">
+            <Logo />
+          </Link>
+          <NotificationBell />
         </div>
       </header>
-      <OfflineBanner />
-      <OutboxSync />
-      <main className="mx-auto max-w-6xl px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">{children}</main>
+      <div className="lg:pl-60">
+        <OfflineBanner />
+        <OutboxSync />
+        <main className="mx-auto max-w-6xl px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pt-10 lg:pb-12">{children}</main>
+      </div>
       <MobileNav onLogout={onLogout} />
     </div>
   );

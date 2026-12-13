@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type Item = { href: string; label: string; icon: React.ReactNode; match?: string };
+type Item = { href: string; label: string; icon: string; match?: string };
 
 // 24×24 stroke icons, drawn to match the app's thin-line style.
-const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+const Icon = ({ d, className = "h-5 w-5" }: { d: string; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d={d} />
   </svg>
 );
@@ -18,53 +18,119 @@ const icons = {
   tasks: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
   calendar: "M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5ZM4 10h16M8 3v4M16 3v4",
   assistant: "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8ZM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z",
+  projects: "M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z",
+  goals: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 12h.01",
+  insights: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  habits: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z",
+  finance: "M3 7h18v12H3ZM3 11h18M7 15h3",
+  knowledge: "M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5ZM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13Z",
+  developer: "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-2 1.2L14.8 21h-4l-.3-2a7 7 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-2.3L4.6 10.4l2-3.4 1.9.7a7 7 0 0 1 2-1.2l.3-2h4l.3 2a7 7 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 2.3Z",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  logout: "M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15M10 16l-4-4 4-4M6 12h10",
 };
 
-// Primary destinations: the phone tab bar shows these; desktop shows everything.
+// Primary destinations: the phone tab bar shows these.
 const primary: Item[] = [
-  { href: "/dashboard", label: "Home", icon: <Icon d={icons.home} /> },
-  { href: "/tasks", label: "Tasks", icon: <Icon d={icons.tasks} /> },
-  { href: "/calendar", label: "Calendar", icon: <Icon d={icons.calendar} /> },
-  { href: "/assistant", label: "Assistant", icon: <Icon d={icons.assistant} /> },
+  { href: "/dashboard", label: "Home", icon: icons.home },
+  { href: "/tasks", label: "Tasks", icon: icons.tasks },
+  { href: "/calendar", label: "Calendar", icon: icons.calendar },
+  { href: "/assistant", label: "Assistant", icon: icons.assistant },
 ];
 
-const secondary: { href: string; label: string; match?: string }[] = [
-  { href: "/projects", label: "Projects" },
-  { href: "/goals", label: "Goals" },
-  { href: "/insights", label: "Insights" },
-  { href: "/habits", label: "Habits" },
-  { href: "/finance", label: "Finance" },
-  { href: "/knowledge", label: "Knowledge" },
-  { href: "/developer", label: "Developer" },
-  { href: "/settings/profile", label: "Settings", match: "/settings" },
+const secondary: Item[] = [
+  { href: "/projects", label: "Projects", icon: icons.projects },
+  { href: "/goals", label: "Goals", icon: icons.goals },
+  { href: "/insights", label: "Insights", icon: icons.insights },
+  { href: "/habits", label: "Habits", icon: icons.habits },
+  { href: "/finance", label: "Finance", icon: icons.finance },
+  { href: "/knowledge", label: "Knowledge", icon: icons.knowledge },
+  { href: "/developer", label: "Developer", icon: icons.developer },
+  { href: "/settings/profile", label: "Settings", icon: icons.settings, match: "/settings" },
 ];
 
-const desktop = [{ href: "/assistant", label: "Assistant" }, ...primary.slice(1, 3), ...secondary];
+// The desktop sidebar, in groups.
+const groups: { title: string; items: Item[] }[] = [
+  { title: "Today", items: primary },
+  { title: "Plan", items: secondary.slice(0, 4) },
+  { title: "Life", items: secondary.slice(4, 7) },
+];
 
 function isActive(pathname: string, href: string, match?: string) {
   const base = match ?? href;
   return pathname === base || pathname.startsWith(base + "/");
 }
 
-export function DesktopNav() {
+export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
+  const box = size === "lg" ? "h-10 w-10 rounded-xl" : "h-8 w-8 rounded-lg";
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className={`logo-mark grid ${box} place-items-center shadow-[0_0_24px_-4px_var(--accent-glow)]`}>
+        <svg viewBox="0 0 24 24" className={size === "lg" ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+          <path d="M12 3v6M12 15v6M3 12h6M15 12h6M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8" />
+        </svg>
+      </span>
+      <span className={`font-semibold tracking-tight ${size === "lg" ? "text-xl" : "text-[15px]"}`}>LifeOS</span>
+    </span>
+  );
+}
+
+function NavLink({ item, pathname }: { item: Item; pathname: string }) {
+  const active = isActive(pathname, item.href, item.match);
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+        active ? "nav-active font-medium text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+      }`}
+    >
+      <span className={`transition-transform duration-200 group-hover:scale-110 ${active ? "text-violet-300" : ""}`}>
+        <Icon d={item.icon} />
+      </span>
+      {item.label}
+    </Link>
+  );
+}
+
+// Sidebar is the desktop navigation (lg and up).
+export function Sidebar({ email, onLogout, bell }: { email: string; onLogout: () => void; bell: React.ReactNode }) {
   const pathname = usePathname();
   return (
-    <nav className="hidden min-w-0 items-center gap-4 text-sm lg:flex xl:gap-5" aria-label="Main">
-      {desktop.map((i) => {
-        const active = isActive(pathname, i.href, "match" in i ? i.match : undefined);
-        return (
-          <Link
-            key={i.href}
-            href={i.href}
-            aria-current={active ? "page" : undefined}
-            className={active ? "font-medium text-zinc-900 dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"}
-          >
-            {i.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/[0.06] bg-[#07070d]/70 backdrop-blur-xl lg:flex">
+      <div className="flex h-16 items-center justify-between px-5">
+        <Link href="/dashboard" aria-label="LifeOS home">
+          <Logo />
+        </Link>
+        {bell}
+      </div>
+      <nav className="flex-1 overflow-y-auto px-4 pb-4" aria-label="Main">
+        {groups.map((g) => (
+          <div key={g.title} className="mt-4 first:mt-1">
+            <p className="px-3 pb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-600">{g.title}</p>
+            <div className="flex flex-col gap-0.5">
+              {g.items.map((i) => (
+                <NavLink key={i.href} item={i} pathname={pathname} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+      <div className="border-t border-white/[0.06] p-4">
+        <NavLink item={secondary[7]} pathname={pathname} />
+        <div className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-xs font-semibold text-white">
+            {email.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs text-zinc-500" title={email}>
+            {email}
+          </span>
+          <button onClick={onLogout} aria-label="Sign out" title="Sign out" className="text-zinc-500 hover:text-red-400">
+            <Icon d={icons.logout} className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -81,35 +147,43 @@ export function MobileNav({ onLogout }: { onLogout: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const tab = "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px]";
+  const tab = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors";
+  const dot = <span className="absolute top-1.5 h-1 w-6 rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 shadow-[0_0_10px_#8b5cf6]" />;
   return (
     <>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="More">
-          <button className="absolute inset-0 bg-black/30" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-zinc-200 bg-[var(--background)] px-4 pt-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] dark:border-zinc-800">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
-            <ul className="grid grid-cols-2 gap-1">
-              {secondary.map((i) => (
-                <li key={i.href}>
-                  <Link
-                    href={i.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={isActive(pathname, i.href, i.match) ? "page" : undefined}
-                    className={`block rounded-lg px-3 py-3 text-sm ${isActive(pathname, i.href, i.match) ? "bg-zinc-100 font-medium dark:bg-zinc-900" : "hover:bg-zinc-50 dark:hover:bg-zinc-900/60"}`}
-                  >
-                    {i.label}
-                  </Link>
-                </li>
-              ))}
+          <button className="absolute inset-0 animate-fade bg-black/60 backdrop-blur-sm" aria-label="Close menu" onClick={() => setOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 animate-rise rounded-t-3xl border-t border-white/10 bg-[#0b0b14]/95 px-4 pt-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-700" />
+            <ul className="grid grid-cols-3 gap-2">
+              {secondary.map((i) => {
+                const active = isActive(pathname, i.href, i.match);
+                return (
+                  <li key={i.href}>
+                    <Link
+                      href={i.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs ${
+                        active ? "nav-active text-white" : "bg-white/[0.03] text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      <Icon d={i.icon} className="h-6 w-6" />
+                      {i.label}
+                    </Link>
+                  </li>
+                );
+              })}
               <li>
                 <button
                   onClick={() => {
                     setOpen(false);
                     onLogout();
                   }}
-                  className="block w-full rounded-lg px-3 py-3 text-left text-sm text-red-600 hover:bg-zinc-50 dark:text-red-400 dark:hover:bg-zinc-900/60"
+                  className="flex w-full flex-col items-center gap-1.5 rounded-2xl bg-white/[0.03] px-2 py-3 text-xs text-red-400"
                 >
+                  <Icon d={icons.logout} className="h-6 w-6" />
                   Sign out
                 </button>
               </li>
@@ -119,7 +193,7 @@ export function MobileNav({ onLogout }: { onLogout: () => void }) {
       )}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-zinc-200 bg-[var(--background)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-zinc-800"
+        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-white/[0.07] bg-[#07070d]/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         {primary.map((i) => {
           const active = isActive(pathname, i.href);
@@ -129,15 +203,17 @@ export function MobileNav({ onLogout }: { onLogout: () => void }) {
               href={i.href}
               onClick={() => setOpen(false)}
               aria-current={active ? "page" : undefined}
-              className={`${tab} ${active ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-500"}`}
+              className={`${tab} ${active ? "text-white" : "text-zinc-500"}`}
             >
-              {i.icon}
+              {active && dot}
+              <Icon d={i.icon} className={`h-6 w-6 transition-transform ${active ? "scale-110 text-violet-300" : ""}`} />
               {i.label}
             </Link>
           );
         })}
-        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${tab} ${open || moreActive ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-500"}`}>
-          <Icon d={icons.more} />
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${tab} ${open || moreActive ? "text-white" : "text-zinc-500"}`}>
+          {moreActive && !open && dot}
+          <Icon d={icons.more} className="h-6 w-6" />
           More
         </button>
       </nav>

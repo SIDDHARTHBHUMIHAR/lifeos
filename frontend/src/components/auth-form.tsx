@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/app-nav";
+import { AuthHero } from "@/components/auth-hero";
 import { GitHubButton } from "@/components/github-button";
+import { ParticleField } from "@/components/particle-field";
 import { api, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { githubErrorMessage } from "@/lib/github";
@@ -61,61 +64,71 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
-      {params.get("deleted") === "1" && (
-        <p role="status" className="mb-4 rounded-lg bg-zinc-100 px-4 py-3 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-          Your account and all its data have been deleted.
-        </p>
-      )}
-      <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-
-      {githubEnabled && (
-        <div className="mt-6 flex flex-col gap-4">
-          <GitHubButton label="Continue with GitHub" />
-          <div className="flex items-center gap-3 text-xs text-zinc-500">
-            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-            or with email
-            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+    <div className="relative grid min-h-screen lg:grid-cols-[1.15fr_1fr]">
+      <ParticleField className="pointer-events-none fixed inset-0 h-full w-full opacity-80" />
+      <AuthHero />
+      <div className="relative flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-sm animate-rise rounded-3xl border border-white/10 bg-[#0b0b14]/70 p-8 shadow-[0_30px_80px_-30px_rgba(139,92,246,0.45)] backdrop-blur-2xl">
+          <div className="mb-8 lg:hidden">
+            <Logo size="lg" />
           </div>
-        </div>
-      )}
+          {params.get("deleted") === "1" && (
+            <p role="status" className="mb-4 rounded-lg bg-zinc-100 px-4 py-3 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+              Your account and all its data have been deleted.
+            </p>
+          )}
+          <h1 className="text-2xl font-semibold tracking-tight text-white">{t.title}</h1>
+          <p className="mt-1.5 text-sm text-zinc-500">{mode === "login" ? "Welcome back. Your day is waiting." : "Takes a minute. Your data stays yours."}</p>
 
-      <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
-        {mode === "register" && (
-          <Field label="Name" name="display_name" autoComplete="name" error={fieldErrors.display_name} />
-        )}
-        <Field label="Email" name="email" type="email" autoComplete="email" error={fieldErrors.email} />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete={mode === "login" ? "current-password" : "new-password"}
-          hint={mode === "register" ? "At least 10 characters." : undefined}
-          error={fieldErrors.password}
-        />
+          {githubEnabled && (
+            <div className="mt-6 flex flex-col gap-4">
+              <GitHubButton label="Continue with GitHub" />
+              <div className="flex items-center gap-3 text-xs text-zinc-500">
+                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                or with email
+                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+              </div>
+            </div>
+          )}
 
-        {error && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-            {error}
+          <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
+            {mode === "register" && (
+              <Field label="Name" name="display_name" autoComplete="name" error={fieldErrors.display_name} />
+            )}
+            <Field label="Email" name="email" type="email" autoComplete="email" error={fieldErrors.email} />
+            <Field
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              hint={mode === "register" ? "At least 10 characters." : undefined}
+              error={fieldErrors.password}
+            />
+
+            {error && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            >
+              {submitting ? "Please wait…" : t.submit}
+            </button>
+          </form>
+
+          <p className="mt-6 text-sm text-zinc-500">
+            {t.alt}{" "}
+            <Link href={t.altHref} className="font-medium text-violet-300 underline-offset-4 hover:underline">
+              {t.altLink}
+            </Link>
           </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          {submitting ? "Please wait…" : t.submit}
-        </button>
-      </form>
-
-      <p className="mt-6 text-sm text-zinc-500">
-        {t.alt}{" "}
-        <Link href={t.altHref} className="font-medium text-zinc-900 underline dark:text-zinc-100">
-          {t.altLink}
-        </Link>
-      </p>
-    </main>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -136,14 +149,14 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5 text-sm">
-      <span className="font-medium">{label}</span>
+      <span className="font-medium text-zinc-300">{label}</span>
       <input
         name={name}
         type={type}
         autoComplete={autoComplete}
         required
         aria-invalid={!!error}
-        className="rounded-lg border border-zinc-300 bg-transparent px-3 py-2 outline-none focus:border-zinc-900 aria-invalid:border-red-500 dark:border-zinc-700 dark:focus:border-zinc-100"
+        className="rounded-xl border border-zinc-300 bg-white/[0.03] px-3.5 py-2.5 outline-none focus:border-zinc-900 aria-invalid:border-red-500 dark:border-white/10 dark:focus:border-zinc-100"
       />
       {error ? (
         <span className="text-red-600 dark:text-red-400">
