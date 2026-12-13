@@ -73,30 +73,40 @@ RAM is tight on this machine (~7 GB). Stop the development stack while productio
 
 ## Backups
 
-- They run every night at **02:30** (`TZ` in `~/lifeos-prod/deploy/prod/.env`, default Asia/Kolkata) into
-  `~/lifeos-prod/deploy/prod/backups/`:
-  - `db/lifeos-YYYY-MM-DD.dump`: the last 7 days plus 4 Sundays are kept.
-  - `uploads/`: uploaded documents. New files are added; nothing is ever deleted here.
-- Back up now: `make prod-backup`.
-- The `backup` service turns **unhealthy** after 26 hours without a good backup. Check it with
-  `make prod-ps`.
-- **Keep a copy off this machine.** A dead disk takes the backups with it. Copy
-  `~/lifeos-prod/deploy/prod/backups/` **and** `~/lifeos-prod/deploy/prod/.env` somewhere else regularly (a USB drive, or a
-  free cloud drive). Without `ENCRYPTION_KEYS` from `.env`, connected integrations (GitHub)
-  can't be decrypted after a restore; everything else still restores.
+**Recovery targets (SOP §17):**
+- **RPO 24 hours:** at most one day of data is lost, since a backup runs nightly.
+- **RTO 30 minutes:** time to be running again on this machine from the latest backup, including
+  the restore. On a new machine, add the time to install Docker.
+
+- **Every night at 02:30** (`TZ` in `.env`), the `backup` service writes to
+  `~/lifeos-prod/deploy/prod/backups/`. Everything is **encrypted with age** to
+  `BACKUP_RECIPIENT` (a public key), so the backup files alone reveal nothing:
+  - `db/lifeos-YYYY-MM-DD.dump.age`: the last 7 days plus 4 Sundays are kept.
+  - `uploads.age/`: uploaded documents. New files are added; nothing is ever deleted here.
+- **Every Sunday at 03:30** a **restore test** decrypts the newest dump, restores it into a
+  throwaway database, counts rows and drops it. The result is in `backups/last-restore-test`.
+- The `backup` service turns **unhealthy** when there's been no good backup for 26 hours or the
+  last restore test failed. Check it with `make prod-ps`.
+- Back up now: `make prod-backup`. Test a restore now:
+  `docker compose --env-file ~/lifeos-prod/deploy/prod/.env -f ~/lifeos-prod/deploy/prod/compose.yml exec backup restore-test.sh`.
+- **Keep a copy off this machine.** Copy `backups/` **and** `.env` (it holds `BACKUP_IDENTITY`,
+  the private key) somewhere else regularly, and keep the two in **different** places. Without
+  `BACKUP_IDENTITY` the backups can't be decrypted. Without `ENCRYPTION_KEYS`, connected
+  integrations can't be read after a restore.
 
 ### Restore
 
 ```
-make prod-restore file=~/lifeos-prod/deploy/prod/backups/db/lifeos-2026-12-13.dump
+make prod-restore file=~/lifeos-prod/deploy/prod/backups/db/lifeos-2026-12-13.dump.age
 ```
 
-This asks for confirmation. Then it stops the API and worker, replaces the database in one
-transaction, copies back any uploaded files that are missing, and starts them again. Sign-in
-sessions from the backup are restored too.
+This asks for confirmation. Then it stops the API and worker, decrypts the dump inside the
+backup container (no plain copy is written to disk), replaces the database in one transaction,
+decrypts any missing uploaded files back, and starts the API and worker again. Older unencrypted
+`.dump` files restore the same way.
 
-To restore onto a **new machine**: clone the repo, copy `~/lifeos-prod/deploy/prod/.env` and
-`~/lifeos-prod/deploy/prod/backups/` back, run `make prod-deploy`, then `make prod-restore file=…`.
+To restore onto a **new machine**: clone the repo, copy `.env` back, run `make prod-deploy`,
+copy `backups/` back, then `make prod-restore file=…`.
 
 ## Monitoring
 

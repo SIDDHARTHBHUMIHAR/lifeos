@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck deploy/prod/*.sh deploy/prod/lifeos
+        run: shellcheck deploy/prod/*.sh deploy/prod/lifeos deploy/prod/backup/*.sh
       - name: Production compose file is valid
         run: |
           cat > /tmp/prod.env <<'ENV'
@@ -87,6 +87,8 @@ jobs:
           REDIS_PASSWORD=ci
           ENCRYPTION_KEYS=k1:Y2ktb25seS1rZXktY2ktb25seS1rZXktY2ktb25seTE=
           GRAFANA_ADMIN_PASSWORD=ci
+          BACKUP_RECIPIENT=age1ci
+          BACKUP_IDENTITY=AGE-SECRET-KEY-CI
           ENV
           docker compose --env-file /tmp/prod.env -f deploy/prod/compose.yml --profile monitoring config --quiet
       - name: Caddyfile is valid
@@ -125,7 +127,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        component: [backend, frontend]
+        component: [backend, frontend, backup]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -139,7 +141,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/lifeos-${{ matrix.component == 'backend' && 'api' || 'web' }}
+          images: ghcr.io/${{ github.repository_owner }}/lifeos-${{ matrix.component == 'backend' && 'api' || matrix.component == 'frontend' && 'web' || 'backup' }}
           # Immutable tag per commit (SOP §15). `main` is a moving convenience tag only.
           tags: |
             type=sha,format=long,prefix=sha-
@@ -148,7 +150,7 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
       - uses: docker/build-push-action@v7
         with:
-          context: ${{ matrix.component }}
+          context: ${{ matrix.component == 'backup' && 'deploy/prod/backup' || matrix.component }}
           push: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -171,7 +173,7 @@ jobs:
           dir=lifeos
           mkdir -p "$dir"
           cp deploy/prod/compose.yml deploy/prod/compose.public.yml deploy/prod/Caddyfile \
-             deploy/prod/backup.sh deploy/prod/restore.sh deploy/prod/lifeos "$dir/"
+             deploy/prod/restore.sh deploy/prod/lifeos "$dir/"
           cp -r deploy/prod/monitoring "$dir/"
           cp docs/self-hosting.md "$dir/README.md"
           cp docs/github-app.md "$dir/github-app.md"

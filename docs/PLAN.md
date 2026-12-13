@@ -118,7 +118,7 @@ Source of truth for scope: SOP **LIFEOS-ENG-001 v2.0**. This file tracks decisio
 ## Hardening (SOP gaps, owner's order: 1–4 and 9 first)
 
 - [x] **H1. Data export and account deletion** (§13): `GET /users/me/export` streams a ZIP of every user-owned table (found from the schema, so new modules are included automatically) as JSON plus uploaded documents, leaving out the password hash, session/push secrets and encrypted tokens; `DELETE /users/me` confirms with the password (or the email for GitHub-only accounts), revokes connected services, purges sessions including Redis-cached ones, deletes stored files, then the user row (every table cascades). Settings → Profile → Your data
-- [ ] **H2. Encrypted backups, RPO/RTO, scheduled restore tests** (§13, §17)
+- [x] **H2. Encrypted backups, RPO/RTO, scheduled restore tests** (§13, §17): `lifeos-backup` image (Postgres tools + age, built by CI); dumps and uploads encrypted to an age public key (the private key, needed only to restore, lives in `.env`); weekly restore test into a throwaway database; healthcheck fails on a stale backup or a failed restore test; restore decrypts in the container and streams into pg_restore; plain backups from before are deleted; RPO 24 h / RTO 30 min documented. Drilled in an isolated stack: no plaintext in backups, restore test OK, deleted task and file restored, a corrupted backup made the test fail and the service unhealthy
 - [ ] **H3. Alerting and error tracking** (§5, §16)
 - [ ] **H4. Metrics: DB, Redis, queue depth, sync failures, external APIs, notifications** (§16)
 - [ ] **H5. Security testing in CI** (§13)

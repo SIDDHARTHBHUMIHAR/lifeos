@@ -137,25 +137,40 @@ services:
     mem_limit: 64m
     logging: *logging
 
-  # Nightly backups to deploy/prod/backups (see backup.sh); restore with restore.sh.
+  # Encrypted nightly backups to ./backups and a weekly restore test (backup/backup.sh,
+  # backup/restore-test.sh); restore with restore.sh.
   backup:
-    image: postgres:16-alpine
+    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-backup:${IMAGE_TAG:-local}
+    build: ./backup
     restart: unless-stopped
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       TZ: ${TZ:-Asia/Kolkata}
       HOST_UID: ${HOST_UID:-1000}
       HOST_GID: ${HOST_GID:-1000}
-    entrypoint: ["sh", "-c", "echo \"$${BACKUP_SCHEDULE:-30 2 * * *} /backup.sh >> /proc/1/fd/1 2>&1\" | crontab - && exec crond -f -l 8"]
+      BACKUP_RECIPIENT: ${BACKUP_RECIPIENT:?run ./lifeos install or add BACKUP_RECIPIENT/BACKUP_IDENTITY (age keys)}
+      BACKUP_IDENTITY: ${BACKUP_IDENTITY:?run ./lifeos install or add BACKUP_RECIPIENT/BACKUP_IDENTITY (age keys)}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        printf '%s\n' "$${BACKUP_SCHEDULE:-30 2 * * *} backup.sh >> /proc/1/fd/1 2>&1" \
+                       "$${RESTORE_TEST_SCHEDULE:-30 3 * * 0} restore-test.sh >> /proc/1/fd/1 2>&1" | crontab -
+        exec crond -f -l 8
     volumes:
-      - ./backup.sh:/backup.sh:ro
       - ./backups:/backups
       - uploads:/uploads:ro
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
-      # Unhealthy when the last successful backup is older than 26 hours (or never ran).
-      test: ["CMD-SHELL", "test -f /backups/last-success && test $$(( $$(date +%s) - $$(date -d \"$$(cut -c1-19 /backups/last-success | tr T ' ')\" +%s) )) -lt 93600"]
+      # Unhealthy when the last good backup is older than 26 hours, or the last weekly restore
+      # test failed.
+      test:
+        - CMD-SHELL
+        - >-
+          test -f /backups/last-success &&
+          test $$(( $$(date +%s) - $$(date -d "$$(cut -c1-19 /backups/last-success | tr T ' ')" +%s) )) -lt 93600 &&
+          ! grep -q '^FAILED' /backups/last-restore-test 2>/dev/null
       interval: 1h
       start_period: 26h
     mem_limit: 128m

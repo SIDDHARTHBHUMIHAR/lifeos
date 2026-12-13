@@ -37,7 +37,8 @@ git -C "$root" "${gitauth[@]}" fetch -q origin main
 target=""
 for sha in $(git -C "$root" rev-list --max-count=10 origin/main); do
   if docker manifest inspect "$registry/lifeos-api:sha-$sha" >/dev/null 2>&1 &&
-     docker manifest inspect "$registry/lifeos-web:sha-$sha" >/dev/null 2>&1; then
+     docker manifest inspect "$registry/lifeos-web:sha-$sha" >/dev/null 2>&1 &&
+     docker manifest inspect "$registry/lifeos-backup:sha-$sha" >/dev/null 2>&1; then
     target=$sha
     break
   fi
@@ -56,7 +57,7 @@ deploy() { # sha
   else
     echo "IMAGE_TAG=sha-$1" >> .env
   fi
-  "${P[@]}" pull -q migrate api worker web
+  "${P[@]}" pull -q migrate api worker web backup
   "${P[@]}" up -d --no-build --remove-orphans
   "${P[@]}" restart caddy >/dev/null # pick up Caddyfile changes
 }
@@ -76,7 +77,7 @@ healthy() {
 # on this machine is small and every deploy pulls new images.
 prune_images() {
   local keep_a="sha-$1" keep_b="sha-${2:-none}" img tag
-  for img in lifeos-api lifeos-web; do
+  for img in lifeos-api lifeos-web lifeos-backup; do
     for tag in $(docker images "$registry/$img" --format '{{.Tag}}'); do
       [[ $tag == "$keep_a" || $tag == "$keep_b" || $tag == local ]] && continue
       docker rmi "$registry/$img:$tag" >/dev/null 2>&1 || true

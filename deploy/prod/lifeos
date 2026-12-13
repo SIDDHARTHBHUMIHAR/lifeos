@@ -4,7 +4,7 @@
 #   ./lifeos install            interactive first-time setup
 #   ./lifeos status | logs [service] | start | stop
 #   ./lifeos update [vX.Y.Z]    move to a release (default: newest), backing up first
-#   ./lifeos backup | restore <file.dump>
+#   ./lifeos backup | restore backups/db/<file>.dump.age | restore-test
 #   ./lifeos version
 #
 # Needs Docker with Compose v2, curl and openssl. Everything runs from this directory; the
@@ -98,6 +98,12 @@ cmd_install() {
   docker pull -q "$registry/lifeos-api:$version" >/dev/null ||
     die "can't pull $registry/lifeos-api:$version (is the version right? private registry: 'docker login ghcr.io')"
   vapid=$(docker run --rm --entrypoint /usr/local/bin/vapidkeys "$registry/lifeos-api:$version")
+  # Backups are encrypted to this age key pair; the private half is only needed to restore.
+  local agekeys recipient identity
+  docker pull -q "$registry/lifeos-backup:$version" >/dev/null || die "can't pull $registry/lifeos-backup:$version"
+  agekeys=$(docker run --rm --entrypoint age-keygen "$registry/lifeos-backup:$version" 2>&1)
+  recipient=$(sed -n 's/.*public key: //p' <<<"$agekeys")
+  identity=$(grep '^AGE-SECRET-KEY-' <<<"$agekeys")
   umask 077
   cat > .env <<ENV
 # LifeOS settings and secrets (generated $(date -u +%Y-%m-%d)). Keep this file private and keep a
@@ -117,6 +123,10 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 REDIS_PASSWORD=$(openssl rand -hex 24)
 ENCRYPTION_KEYS=k1:$(openssl rand -base64 32 | tr -d '\n')
 GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)
+# Backup encryption (age). Without BACKUP_IDENTITY the backups can't be restored: keep a copy of
+# this file somewhere other than this machine.
+BACKUP_RECIPIENT=$recipient
+BACKUP_IDENTITY=$identity
 $vapid
 VAPID_SUBJECT=mailto:admin@example.com
 
@@ -155,7 +165,7 @@ cmd_update() {
   current=$(env_get IMAGE_TAG)
   [[ $target == "$current" ]] && { say "Already on $target."; return; }
   say "Updating $current → $target (backing up first)…"
-  compose exec -T backup /backup.sh
+  compose exec -T backup backup.sh
   env_set IMAGE_TAG "$target"
   if compose pull -q && compose up -d --no-build --remove-orphans && healthy; then
     echo "$target" > .deployed-version
@@ -176,7 +186,8 @@ cmd_status() {
   say ""
   say "URL:     $(env_get PUBLIC_URL)"
   say "Version: $(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' <<<"$live")"
-  say "Backups: $(find backups/db -name '*.dump' 2>/dev/null | wc -l) dumps, last: $(cat backups/last-success 2>/dev/null || echo never)"
+  say "Backups: $(find backups/db -name '*.dump.age' 2>/dev/null | wc -l) encrypted dumps, last: $(cat backups/last-success 2>/dev/null || echo never)"
+  say "Restore test: $(cat backups/last-restore-test 2>/dev/null || echo 'not run yet (weekly, Sundays 03:30)')"
 }
 
 case ${1:-help} in
@@ -186,8 +197,9 @@ case ${1:-help} in
   start) compose up -d --no-build --remove-orphans && healthy && say "LifeOS is running: $(env_get PUBLIC_URL)" ;;
   stop) compose down ;;
   logs) shift; compose logs -f --tail=100 "$@" ;;
-  backup) compose exec -T backup /backup.sh ;;
-  restore) shift; ./restore.sh "${1:?usage: lifeos restore backups/db/<file>.dump}" ;;
+  backup) compose exec -T backup backup.sh ;;
+  restore) shift; ./restore.sh "${1:?usage: lifeos restore backups/db/<file>.dump.age}" ;;
+  restore-test) compose exec -T backup restore-test.sh ;;
   version) say "$(env_get IMAGE_TAG)" ;;
   *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

@@ -51,7 +51,8 @@ Unattended installs work too:
 | Apply `.env` changes | `./lifeos start` |
 | Update to the newest release | `./lifeos update` (or `./lifeos update vX.Y.Z`) |
 | Back up now | `./lifeos backup` |
-| Restore | `./lifeos restore backups/db/lifeos-YYYY-MM-DD.dump` |
+| Restore | `./lifeos restore backups/db/lifeos-YYYY-MM-DD.dump.age` |
+| Test that backups restore | `./lifeos restore-test` |
 
 `update` takes a backup first, switches to the new version, runs the database migrations and
 checks health. If the new version isn't healthy, it goes back to the previous one.
@@ -69,9 +70,15 @@ checks health. If the new version isn't healthy, it goes back to the previous on
 ## Backups
 
 They run nightly at 02:30 (the `TZ` in `.env`) into `./backups`: 7 daily plus 4 weekly database
-dumps, and every uploaded file. **Copy `./backups` and `.env` to another machine or drive
-regularly.** Without `.env`'s `ENCRYPTION_KEYS`, connected integrations can't be decrypted after a
-restore (everything else still restores).
+dumps, and every uploaded file. All of it is **encrypted** (age) to a key generated at install.
+Every Sunday a restore test proves the newest backup decrypts and restores. Check
+`./lifeos status`, or run one now with `./lifeos restore-test`.
+
+You lose at most a day of data (RPO 24 h), and a restore takes minutes (RTO 30 min).
+
+**Copy `./backups` and `.env` to another machine or drive regularly, and keep them apart.**
+`.env` holds `BACKUP_IDENTITY`, the only key that can decrypt the backups, and `ENCRYPTION_KEYS`,
+which connected integrations need after a restore.
 
 To move to a new machine, install LifeOS there, stop it, copy your old `.env` over the new one,
 start it, then restore the latest dump.

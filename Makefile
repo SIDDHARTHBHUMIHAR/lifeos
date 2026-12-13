@@ -64,7 +64,7 @@ prod-ps: ## Production: show service status
 	$(PROD) ps
 
 prod-backup: ## Production: run a backup now (also runs nightly at 02:30)
-	$(PROD) exec backup /backup.sh
+	$(PROD) exec backup backup.sh
 
 prod-restore: ## Production: restore a dump, e.g. make prod-restore file=$(PROD_DIR)/backups/db/lifeos-2026-12-13.dump
 	$(PROD_DIR)/restore.sh $(abspath $(file))
