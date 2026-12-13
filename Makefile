@@ -69,11 +69,11 @@ prod-backup: ## Production: run a backup now (also runs nightly at 02:30)
 prod-restore: ## Production: restore a dump, e.g. make prod-restore file=$(PROD_DIR)/backups/db/lifeos-2026-12-13.dump
 	$(PROD_DIR)/restore.sh $(abspath $(file))
 
-prod-monitoring-up: ## Production: start Prometheus + Grafana (~400 MB RAM) at PUBLIC_URL/grafana/
-	$(PROD) --profile monitoring up -d prometheus grafana
+prod-monitoring-up: ## Production: start monitoring + alerting (Prometheus, Alertmanager, node-exporter, Grafana; ~450 MB RAM)
+	$(PROD) --profile monitoring up -d --no-build prometheus alertmanager node-exporter grafana
 
-prod-monitoring-down: ## Production: stop Prometheus + Grafana (metrics history is kept)
-	$(PROD) --profile monitoring stop prometheus grafana
+prod-monitoring-down: ## Production: stop monitoring and alerting (history is kept)
+	$(PROD) --profile monitoring stop prometheus alertmanager node-exporter grafana
 
 vapid-keys: ## Print a new Web Push (VAPID) key pair for .env
 	cd backend && go run ./cmd/vapidkeys
