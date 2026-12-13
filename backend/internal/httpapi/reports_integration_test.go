@@ -104,7 +104,10 @@ func TestWeeklyReportJob(t *testing.T) {
 	uid := api.register("job@example.com")
 	api.seedWeek()
 	late := api.as()
-	late.register("newcomer@example.com") // signed up now: last week's report isn't due for them
+	lateID := late.register("newcomer@example.com")
+	// The newcomer joined after the due week ended. "Now" isn't enough: on Sunday evenings the
+	// current week is the due one, and someone who joined that day did join during it.
+	api.db.Exec(`UPDATE users SET created_at = now() + interval '1 day' WHERE id = ?`, lateID)
 
 	// Pretend the first user joined long ago, so last week's report is due now.
 	api.db.Exec(`UPDATE users SET created_at = now() - interval '60 days' WHERE id = ?`, uid)
