@@ -15,6 +15,11 @@ COPY . .
 RUN npm run build
 
 FROM node:24-alpine
+# The server only needs node: drop npm/npx/corepack (and the vulnerabilities their bundled
+# dependencies carry), and take Alpine's security fixes published since the base image.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./
