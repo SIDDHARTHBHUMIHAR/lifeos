@@ -95,7 +95,11 @@ func newIntegrationAPIWith(t *testing.T, setup func(cfg *config.Config, db *gorm
 	if err := goose.Up(sqlDB, "."); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sqlDB.Exec("TRUNCATE users CASCADE"); err != nil {
+	// Every application table starts empty, including ones without a user (e.g. error_events).
+	if _, err := sqlDB.Exec(`DO $$ DECLARE r record; BEGIN
+		FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> 'goose_db_version' LOOP
+			EXECUTE format('TRUNCATE %I CASCADE', r.tablename);
+		END LOOP; END $$`); err != nil {
 		t.Fatal(err)
 	}
 
