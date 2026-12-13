@@ -1,0 +1,8 @@
+# Added for installs on a public domain (LIFEOS_SITE=lifeos.example.com): Caddy needs ports 80
+# and 443 to obtain its Let's Encrypt certificate and serve HTTPS.
+services:
+  caddy:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3

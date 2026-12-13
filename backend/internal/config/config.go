@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -223,6 +224,20 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
+// secureOrigin: https, or http on this machine (browsers treat localhost as a secure context,
+// so Secure cookies and service workers work there; used by local-only self-hosted installs).
+func secureOrigin(o string) bool {
+	if strings.HasPrefix(o, "https://") {
+		return true
+	}
+	u, err := url.Parse(o)
+	if err != nil || u.Scheme != "http" {
+		return false
+	}
+	h := u.Hostname()
+	return h == "localhost" || h == "127.0.0.1" || h == "::1"
+}
+
 // devEncryptionKey is the key committed in docker-compose.yml/.env.example for development.
 const devEncryptionKey = "Z21mB/5lC1tXmCUWd04mHRcpHI/6froBV30sx03kQys="
 
@@ -236,11 +251,11 @@ func (c *Config) validateProduction() error {
 		problems = append(problems, "SESSION_COOKIE_SECURE must be true")
 	}
 	for _, o := range c.HTTP.AllowedOrigins {
-		if !strings.HasPrefix(o, "https://") {
+		if !secureOrigin(o) {
 			problems = append(problems, "CORS_ALLOWED_ORIGINS must be https:// origins (got "+o+")")
 		}
 	}
-	if !strings.HasPrefix(c.FrontendURL, "https://") {
+	if !secureOrigin(c.FrontendURL) {
 		problems = append(problems, "FRONTEND_URL must be https://")
 	}
 	if len(problems) > 0 {

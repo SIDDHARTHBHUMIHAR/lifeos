@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# lifeos: install and run a self-hosted LifeOS (docs/self-hosting.md).
+#
+#   ./lifeos install            interactive first-time setup
+#   ./lifeos status | logs [service] | start | stop
+#   ./lifeos update [vX.Y.Z]    move to a release (default: newest), backing up first
+#   ./lifeos backup | restore <file.dump>
+#   ./lifeos version
+#
+# Needs Docker with Compose v2, curl and openssl. Everything runs from this directory; the
+# settings and secrets are in ./.env and backups in ./backups.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+REPO=${LIFEOS_REPO:-SIDDHARTHBHUMIHAR/lifeos}
+DEFAULT_REGISTRY=${LIFEOS_REGISTRY:-ghcr.io/siddharthbhumihar}
+# No -f: Compose then reads COMPOSE_FILE from ./.env (public installs add compose.public.yml).
+compose() { docker compose "$@"; }
+say() { printf '%s\n' "$*"; }
+die() { printf 'lifeos: %s\n' "$*" >&2; exit 1; }
+env_get() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- || true; }
+env_set() { # key value
+  if grep -qE "^$1=" .env; then
+    sed -i -E "s#^$1=.*#$1=$2#" .env
+  else
+    echo "$1=$2" >> .env
+  fi
+}
+ask() { # prompt default -> answer (LIFEOS_YES=1 accepts defaults)
+  local answer
+  if [[ ${LIFEOS_YES:-} == 1 || ! -t 0 ]]; then echo "$2"; return; fi
+  read -r -p "$1 [$2]: " answer
+  echo "${answer:-$2}"
+}
+
+local_url() { # what this machine can reach, whatever the public URL is
+  local bind; bind=$(env_get LIFEOS_HTTP_BIND); bind=${bind:-127.0.0.1:8088}
+  echo "http://${bind/0.0.0.0/127.0.0.1}"
+}
+
+healthy() {
+  local url; url=$(local_url)
+  for _ in $(seq 1 60); do
+    curl -sf -m 5 "$url/api/v1/health/ready" >/dev/null && curl -sf -m 5 -o /dev/null "$url/login" && return 0
+    sleep 3
+  done
+  return 1
+}
+
+preflight() {
+  command -v docker >/dev/null || die "Docker is required: https://docs.docker.com/engine/install/"
+  docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required (the 'docker compose' command)"
+  command -v openssl >/dev/null || die "openssl is required"
+  command -v curl >/dev/null || die "curl is required"
+}
+
+latest_release() {
+  curl -sf -m 15 "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
+}
+
+cmd_install() {
+  preflight
+  [[ -f .env ]] && die ".env already exists: LifeOS is installed here (use './lifeos update' or './lifeos start')"
+  local version registry mode url site bind files
+  version=${LIFEOS_VERSION:-$(cat VERSION 2>/dev/null || true)}
+  version=${version:-$(latest_release)}
+  [[ -n $version ]] || die "couldn't determine a version; run with LIFEOS_VERSION=vX.Y.Z"
+  registry=$DEFAULT_REGISTRY
+
+  say "LifeOS $version"
+  say ""
+  say "How will you open LifeOS?"
+  say "  1) A domain name pointing at this server (automatic HTTPS from Let's Encrypt)"
+  say "  2) Tailscale: only your own devices, HTTPS via 'tailscale serve'"
+  say "  3) Only on this computer (http://localhost)"
+  mode=$(ask "Choose 1, 2 or 3" "${LIFEOS_MODE:-3}")
+  bind="127.0.0.1:8088"; site=":80"; files="compose.yml"
+  case $mode in
+    1)
+      local domain; domain=$(ask "Domain name (its DNS must already point here)" "${LIFEOS_DOMAIN:-lifeos.example.com}")
+      url="https://$domain"; site=$domain; files="compose.yml:compose.public.yml" ;;
+    2)
+      local ts; ts=$(tailscale status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -1 || true)
+      url="https://$(ask "This machine's Tailscale name" "${ts:-yourpc.your-tailnet.ts.net}")" ;;
+    3)
+      local port; port=$(ask "Port" "${LIFEOS_PORT:-8088}")
+      bind="127.0.0.1:$port"; url="http://localhost:$port" ;;
+    *) die "please choose 1, 2 or 3" ;;
+  esac
+
+  say "Generating secrets…"
+  local vapid
+  docker pull -q "$registry/lifeos-api:$version" >/dev/null ||
+    die "can't pull $registry/lifeos-api:$version (is the version right? private registry: 'docker login ghcr.io')"
+  vapid=$(docker run --rm --entrypoint /usr/local/bin/vapidkeys "$registry/lifeos-api:$version")
+  umask 077
+  cat > .env <<ENV
+# LifeOS settings and secrets (generated $(date -u +%Y-%m-%d)). Keep this file private and keep a
+# copy with your backups: ENCRYPTION_KEYS is needed to read stored integration tokens.
+PUBLIC_URL=$url
+REGISTRY=$registry
+IMAGE_TAG=$version
+COMPOSE_FILE=$files
+LIFEOS_SITE=$site
+LIFEOS_HTTP_BIND=$bind
+TZ=$(cat /etc/timezone 2>/dev/null || echo "${TZ:-UTC}")
+HOST_UID=$(id -u)
+HOST_GID=$(id -g)
+
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+REDIS_PASSWORD=$(openssl rand -hex 24)
+ENCRYPTION_KEYS=k1:$(openssl rand -base64 32 | tr -d '\n')
+GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)
+$vapid
+VAPID_SUBJECT=mailto:admin@example.com
+
+# Optional: AI assistant (free key at https://console.groq.com).
+AI_API_KEY=
+# Optional: email (e.g. Gmail with an app password: smtp.gmail.com, port 587).
+SMTP_HOST=
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_FROM=
+# Optional: GitHub App (docs/github-app.md); callback: PUBLIC_URL/api/v1/auth/github/callback
+GITHUB_APP_CLIENT_ID=
+GITHUB_APP_CLIENT_SECRET=
+GITHUB_APP_SLUG=
+ENV
+  mkdir -p backups && chmod 700 backups
+  echo "$version" > .deployed-version
+
+  say "Starting (first start downloads ~400 MB)…"
+  compose pull -q
+  compose up -d --no-build --remove-orphans
+  healthy || die "LifeOS didn't become healthy; see './lifeos logs'"
+  say ""
+  say "LifeOS is running: $url"
+  [[ $mode == 2 ]] && say "  Publish it to your tailnet: sudo tailscale serve --bg ${bind#*:}"
+  [[ $mode == 1 ]] && say "  Caddy is obtaining the HTTPS certificate; the first visit may take a few seconds."
+  say "  Create your account there. Optional settings (AI key, email, GitHub) are in .env;"
+  say "  after editing it run './lifeos start'. Backups run nightly into ./backups."
+}
+
+cmd_update() {
+  [[ -f .env ]] || die "not installed here; run './lifeos install'"
+  local target current
+  target=${1:-$(latest_release)}
+  [[ -n $target ]] || die "couldn't find the newest release; pass a version: ./lifeos update vX.Y.Z"
+  current=$(env_get IMAGE_TAG)
+  [[ $target == "$current" ]] && { say "Already on $target."; return; }
+  say "Updating $current → $target (backing up first)…"
+  compose exec -T backup /backup.sh
+  env_set IMAGE_TAG "$target"
+  if compose pull -q && compose up -d --no-build --remove-orphans && healthy; then
+    echo "$target" > .deployed-version
+    say "Now running $target."
+    return
+  fi
+  say "Update failed; going back to $current."
+  env_set IMAGE_TAG "$current"
+  compose up -d --no-build --remove-orphans && healthy && die "rolled back to $current"
+  die "rollback failed too; see './lifeos logs'"
+}
+
+cmd_status() {
+  compose ps
+  local live; live=$(curl -sf -m 5 "$(local_url)/api/v1/health/live" || true)
+  say ""
+  say "URL:     $(env_get PUBLIC_URL)"
+  say "Version: $(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' <<<"$live")"
+  say "Backups: $(find backups/db -name '*.dump' 2>/dev/null | wc -l) dumps, last: $(cat backups/last-success 2>/dev/null || echo never)"
+}
+
+case ${1:-help} in
+  install) cmd_install ;;
+  update) shift; cmd_update "${1:-}" ;;
+  status) cmd_status ;;
+  start) compose up -d --no-build --remove-orphans && healthy && say "LifeOS is running: $(env_get PUBLIC_URL)" ;;
+  stop) compose down ;;
+  logs) shift; compose logs -f --tail=100 "$@" ;;
+  backup) compose exec -T backup /backup.sh ;;
+  restore) shift; ./restore.sh "${1:?usage: lifeos restore backups/db/<file>.dump}" ;;
+  version) say "$(env_get IMAGE_TAG)" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

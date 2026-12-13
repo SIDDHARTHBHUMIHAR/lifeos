@@ -3,7 +3,7 @@
 # built for a green commit (IMAGE_TAG=sha-<commit>). `make prod-up` builds locally instead
 # (IMAGE_TAG=local), e.g. when the registry is unreachable. See docs/operations.md.
 # Separate project, volumes and database from the dev stack in ../docker-compose.yml.
-name: lifeos-prod
+name: ${LIFEOS_PROJECT:-lifeos-prod}
 
 x-logging: &logging
   driver: json-file
@@ -125,7 +125,11 @@ services:
     image: caddy:2.10-alpine
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8088:80" # Tailscale serves this over HTTPS; nothing else can reach it
+      # Local-only by default (Tailscale serves it over HTTPS). Public installs add
+      # compose.public.yml, which also publishes 80/443 for Caddy's automatic HTTPS.
+      - "${LIFEOS_HTTP_BIND:-127.0.0.1:8088}:80"
+    environment:
+      LIFEOS_SITE: ${LIFEOS_SITE:-:80} # a domain name here makes Caddy fetch a certificate
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data

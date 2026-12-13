@@ -23,7 +23,8 @@ func TestProductionRefusesUnsafeSettings(t *testing.T) {
 	cases := map[string]map[string]string{
 		"development key": {"ENCRYPTION_KEYS": "dev:" + devEncryptionKey},
 		"insecure cookie": {"SESSION_COOKIE_SECURE": "false"},
-		"http origin":     {"CORS_ALLOWED_ORIGINS": "http://localhost:3000"},
+		"http origin":     {"CORS_ALLOWED_ORIGINS": "http://lifeos.lan"},
+		"look-alike host": {"CORS_ALLOWED_ORIGINS": "http://localhost.evil.example"},
 		"http frontend":   {"FRONTEND_URL": "http://lifeos.local"},
 	}
 	for name, env := range cases {
@@ -35,6 +36,16 @@ func TestProductionRefusesUnsafeSettings(t *testing.T) {
 				t.Errorf("accepted: %v", err)
 			}
 		})
+	}
+}
+
+func TestProductionAllowsLocalhostOverHTTP(t *testing.T) {
+	setBase(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("CORS_ALLOWED_ORIGINS", "http://localhost:8088")
+	t.Setenv("FRONTEND_URL", "http://localhost:8088")
+	if _, err := Load(); err != nil {
+		t.Errorf("local-only install rejected: %v", err)
 	}
 }
 

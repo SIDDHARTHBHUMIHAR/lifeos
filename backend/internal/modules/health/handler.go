@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/siddharth/lifeos/backend/internal/httpapi/response"
+	"github.com/siddharth/lifeos/backend/internal/platform/buildinfo"
 )
 
 type Handler struct {
@@ -29,7 +30,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 
 // Live reports that the process is up. It does not touch dependencies.
 func (h *Handler) Live(c *gin.Context) {
-	response.OK(c, gin.H{"status": "ok"})
+	response.OK(c, gin.H{"status": "ok", "version": buildinfo.Version})
 }
 
 // Ready reports whether the API can serve traffic, i.e. Postgres and Redis are reachable.

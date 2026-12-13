@@ -1,5 +1,6 @@
 # One origin for LifeOS: the API under /api, everything else to the Next.js server.
-# TLS is terminated by Tailscale (tailscale serve), which forwards plain HTTP here.
+# LIFEOS_SITE is ":80" when something else terminates TLS (Tailscale) or for local-only use,
+# or a domain name, for which Caddy obtains and renews a Let's Encrypt certificate itself.
 {
 	admin off
 	servers {
@@ -9,7 +10,7 @@
 	}
 }
 
-:80 {
+{$LIFEOS_SITE::80} {
 	encode zstd gzip
 
 	header {

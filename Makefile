@@ -40,8 +40,8 @@ PROD_HOME ?= $(HOME)/lifeos-prod
 PROD_DIR := $(PROD_HOME)/deploy/prod
 PROD := docker compose --env-file $(PROD_DIR)/.env -f $(PROD_DIR)/compose.yml
 
-prod-init: ## Production: generate $(PROD_HOME)/deploy/prod/.env with fresh secrets (once)
-	$(PROD_DIR)/init.sh
+prod-init: ## Production: first-time install in $(PROD_HOME) (generates .env, starts the stack)
+	$(PROD_DIR)/lifeos install
 
 prod-deploy: ## Production: deploy the newest green main commit now (cron does this every 5 min)
 	$(PROD_DIR)/autodeploy.sh
