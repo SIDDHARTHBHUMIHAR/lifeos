@@ -59,7 +59,7 @@ export function EventEditor({ event, date, timezone, onClose, onSaved }: Props) 
     setBusy(true);
     setErrors({});
     try {
-      if (event) await calendarApi.update(event.id, body);
+      if (event) await calendarApi.update(event.id, body, event.updated_at);
       else await calendarApi.create(body);
       onSaved();
     } catch (err) {

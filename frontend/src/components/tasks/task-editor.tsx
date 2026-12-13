@@ -44,7 +44,7 @@ export function TaskEditor({ task, projects, categories, defaults, onClose, onSa
     setErrors({});
     const body = fromForm(form);
     try {
-      if (task) await taskApi.update(task.id, body);
+      if (task) await taskApi.update(task.id, body, task.updated_at);
       else await taskApi.create(body);
       onSaved();
     } catch (err) {

@@ -229,7 +229,7 @@ function DayPanel({ date, today, tz, events, tasks, onNewEvent, onOpen, onTaskTo
                 checked={t.status === "done"}
                 aria-label={`Toggle ${t.title}`}
                 onChange={async () => {
-                  if (t.status === "done") await taskApi.update(t.id, { status: "todo" });
+                  if (t.status === "done") await taskApi.update(t.id, { status: "todo" }, t.updated_at);
                   else await taskApi.complete(t.id);
                   onTaskToggled();
                 }}

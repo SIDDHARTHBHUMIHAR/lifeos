@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, versioned } from "@/lib/api";
 import type { Color } from "@/lib/tasks";
 
 export type Kind = "income" | "expense";
@@ -97,8 +97,8 @@ export const financeApi = {
   categories: () => api<FinanceCategory[]>("/finance/categories"),
   transactions: (query: string) => api<Transaction[]>(`/finance/transactions?${query}`),
   createTransaction: (body: Record<string, unknown>) => api<Transaction>("/finance/transactions", { method: "POST", body: JSON.stringify(body) }),
-  updateTransaction: (id: string, body: Record<string, unknown>) =>
-    api<Transaction>(`/finance/transactions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  updateTransaction: (id: string, body: Record<string, unknown>, version?: string) =>
+    api<Transaction>(`/finance/transactions/${id}`, { method: "PATCH", body: JSON.stringify(body), headers: versioned(version) }),
   deleteTransaction: (id: string) => api<void>(`/finance/transactions/${id}`, { method: "DELETE" }),
   setBudget: (categoryId: string | null, amountMinor: number) =>
     api<Budget>("/finance/budgets", { method: "PUT", body: JSON.stringify({ category_id: categoryId, amount_minor: amountMinor }) }),

@@ -1,8 +1,9 @@
-import { api } from "@/lib/api";
+import { api, versioned } from "@/lib/api";
 import type { Color, Recurrence, Task } from "@/lib/tasks";
 
 export type CalEvent = {
   id: string;
+  updated_at: string; // version for If-Match
   title: string;
   description: string | null;
   location: string | null;
@@ -22,7 +23,8 @@ export type CalendarView = { from: string; to: string; timezone: string; events:
 export const calendarApi = {
   view: (from: string, to: string) => api<CalendarView>(`/calendar?from=${from}&to=${to}`),
   create: (body: Record<string, unknown>) => api<CalEvent>("/events", { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: Record<string, unknown>) => api<CalEvent>(`/events/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  update: (id: string, body: Record<string, unknown>, version?: string) =>
+    api<CalEvent>(`/events/${id}`, { method: "PATCH", body: JSON.stringify(body), headers: versioned(version) }),
   remove: (id: string) => api<void>(`/events/${id}`, { method: "DELETE" }),
 };
 

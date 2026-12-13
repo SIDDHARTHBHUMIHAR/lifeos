@@ -66,7 +66,7 @@ function Tasks() {
     // Optimistic: flip locally, then reload to pick up a spawned recurring occurrence.
     setTasks((all) => all.map((x) => (x.id === t.id ? { ...x, status: t.status === "done" ? "todo" : "done" } : x)));
     try {
-      if (t.status === "done") await taskApi.update(t.id, { status: "todo" });
+      if (t.status === "done") await taskApi.update(t.id, { status: "todo" }, t.updated_at);
       else await taskApi.complete(t.id);
     } finally {
       load();
@@ -76,7 +76,7 @@ function Tasks() {
   async function move(t: Task, status: Status, position: number) {
     setTasks((all) => all.map((x) => (x.id === t.id ? { ...x, status, position } : x)));
     try {
-      await taskApi.update(t.id, { status, position });
+      await taskApi.update(t.id, { status, position }, t.updated_at);
     } finally {
       load();
     }

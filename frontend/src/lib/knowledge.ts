@@ -1,4 +1,4 @@
-import { API_URL, ApiRequestError, api } from "@/lib/api";
+import { API_URL, ApiRequestError, api, versioned } from "@/lib/api";
 
 export type Note = { id: string; title: string; body: string; tags: string[]; pinned: boolean; archived_at: string | null; created_at: string; updated_at: string };
 export type Bookmark = { id: string; url: string; title: string; description: string | null; tags: string[]; read_at: string | null; created_at: string };
@@ -53,8 +53,9 @@ const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(
 export const knowledgeApi = {
   search: (q: string) => api<SearchHit[]>(`/knowledge/search?q=${encodeURIComponent(q)}`),
   notes: (query = "") => api<Note[]>(`/knowledge/notes?page_size=200&${query}`),
-  saveNote: (id: string | null, body: Partial<Note> & { archived?: boolean }) =>
-    id ? api<Note>(`/knowledge/notes/${id}`, json("PATCH", body)) : api<Note>("/knowledge/notes", json("POST", body)),
+  // version: the note's updated_at when it was loaded; a stale edit is refused (412) not applied.
+  saveNote: (id: string | null, body: Partial<Note> & { archived?: boolean }, version?: string) =>
+    id ? api<Note>(`/knowledge/notes/${id}`, { ...json("PATCH", body), headers: versioned(version) }) : api<Note>("/knowledge/notes", json("POST", body)),
   deleteNote: (id: string) => api<void>(`/knowledge/notes/${id}`, { method: "DELETE" }),
   bookmarks: (query = "") => api<Bookmark[]>(`/knowledge/bookmarks?page_size=200&${query}`),
   saveBookmark: (id: string | null, body: Partial<Bookmark> & { read?: boolean }) =>

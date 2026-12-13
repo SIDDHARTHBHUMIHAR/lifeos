@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { DesktopNav, MobileNav } from "@/components/app-nav";
 import { NotificationBell } from "@/components/notification-bell";
 import { OfflineBanner } from "@/components/offline-banner";
+import { OutboxSync } from "@/components/outbox-sync";
 import { useAuth } from "@/lib/auth";
 
 // Everything under (app) requires a signed-in user. The API enforces this too; the guard
@@ -59,6 +60,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <OfflineBanner />
+      <OutboxSync />
       <main className="mx-auto max-w-6xl px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">{children}</main>
       <MobileNav onLogout={onLogout} />
     </div>

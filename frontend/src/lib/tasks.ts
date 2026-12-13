@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, versioned } from "@/lib/api";
 
 export type Status = "todo" | "in_progress" | "blocked" | "done";
 export type Color = "blue" | "orange" | "aqua" | "yellow" | "magenta" | "green" | "violet" | "red";
@@ -12,6 +12,7 @@ export type Recurrence = {
 
 export type Task = {
   id: string;
+  updated_at: string; // version for If-Match
   project_id: string | null;
   category_id: string | null;
   title: string;
@@ -101,8 +102,9 @@ export type TaskPatch = Partial<Omit<Task, "id" | "series_id" | "completed_at" |
 export const taskApi = {
   list: (query: string) => api<Task[]>(`/tasks?${query}`),
   create: (body: TaskPatch) => api<Task>("/tasks", { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: TaskPatch) =>
-    api<{ task: Task; next?: Task }>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  // version: the task's updated_at when it was loaded; a stale edit is refused (412) not applied.
+  update: (id: string, body: TaskPatch, version?: string) =>
+    api<{ task: Task; next?: Task }>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(body), headers: versioned(version) }),
   complete: (id: string) => api<{ task: Task; next?: Task }>(`/tasks/${id}/complete`, { method: "POST" }),
   remove: (id: string) => api<void>(`/tasks/${id}`, { method: "DELETE" }),
   stats: () => api<TaskStats>("/tasks/stats"),

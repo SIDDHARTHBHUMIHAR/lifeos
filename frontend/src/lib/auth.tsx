@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { api, ApiRequestError, isOffline } from "@/lib/api";
 import { clearOfflineData, notice } from "@/lib/offline";
 import { forgetDevice } from "@/lib/push";
+import { clear as clearOutbox, flush as flushOutbox } from "@/lib/outbox";
 
 export type User = {
   id: string;
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     await api<User>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
     await clearOfflineData(); // never show a previous user's saved data
+    await clearOutbox();
     setOffline(false);
     // Login returns the bare user; refetch to include the profile.
     setUser(await api<User>("/users/me"));
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       notice("You're offline. Sign out once you're back online.");
       return false;
     }
+    await flushOutbox().catch(() => 0); // don't lose changes made offline
     await forgetDevice();
     try {
       await api<void>("/auth/logout", { method: "POST" });
@@ -84,6 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw e;
     }
     await clearOfflineData();
+    await clearOutbox();
     setUser(null);
     return true;
   }, []);

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { NOTICE_EVENT, OFFLINE_EVENT } from "@/lib/offline";
+import { OUTBOX_EVENT, counts } from "@/lib/outbox";
 
 // OfflineBanner says when the page shows saved (possibly stale) data, and relays one-off
 // notices such as "can't sign out while offline".
@@ -9,6 +11,7 @@ export function OfflineBanner() {
   const [offline, setOffline] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState({ queued: 0, conflicts: 0 });
 
   useEffect(() => {
     const goOffline = () => setOffline(true);
@@ -28,6 +31,9 @@ export function OfflineBanner() {
       clearTimeout(timer);
       timer = setTimeout(() => setMessage(null), 6000);
     };
+    const onOutbox = (e: Event) => setPending((e as CustomEvent<{ queued: number; conflicts: number }>).detail);
+    counts().then(setPending);
+    window.addEventListener(OUTBOX_EVENT, onOutbox);
     if (!navigator.onLine) goOffline();
     window.addEventListener("offline", goOffline);
     window.addEventListener("online", goOnline);
@@ -39,10 +45,11 @@ export function OfflineBanner() {
       window.removeEventListener("online", goOnline);
       window.removeEventListener(OFFLINE_EVENT, onSaved);
       window.removeEventListener(NOTICE_EVENT, onNotice);
+      window.removeEventListener(OUTBOX_EVENT, onOutbox);
     };
   }, []);
 
-  if (!offline && !message) return null;
+  if (!offline && !message && pending.queued === 0 && pending.conflicts === 0) return null;
   const when = savedAt ? new Date(savedAt) : null;
   const label = when
     ? when.toDateString() === new Date().toDateString()
@@ -52,7 +59,22 @@ export function OfflineBanner() {
   return (
     <div role="status" className="border-b border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
       <div className="mx-auto max-w-6xl px-4 py-2 text-sm">
-        {message ?? (label ? `You're offline. Showing data saved at ${label}; changes can't be saved until you reconnect.` : "You're offline. Changes can't be saved until you reconnect.")}
+        {message ??
+          (offline
+            ? label
+              ? `You're offline. Showing data saved at ${label}. Tasks, notes, habits, money and events you change are kept on this device and synced later.`
+              : "You're offline. Tasks, notes, habits, money and events you change are kept on this device and synced later."
+            : null)}
+        {pending.queued > 0 && (
+          <span className="block">
+            {pending.queued} change{pending.queued === 1 ? "" : "s"} waiting to sync.
+          </span>
+        )}
+        {pending.conflicts > 0 && (
+          <Link href="/sync" className="block font-medium underline">
+            {pending.conflicts} change{pending.conflicts === 1 ? " needs" : "s need"} your decision →
+          </Link>
+        )}
       </div>
     </div>
   );
