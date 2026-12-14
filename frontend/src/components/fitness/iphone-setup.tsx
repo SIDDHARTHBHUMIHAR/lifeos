@@ -22,7 +22,7 @@ function Copy({ text, label }: { text: string; label: string }) {
   );
 }
 
-function Value({ text, label }: { text: string; label: string }) {
+export function Value({ text, label }: { text: string; label: string }) {
   return (
     <div className="flex items-center gap-2 rounded-lg bg-zinc-100 px-3 py-2 dark:bg-zinc-900">
       <code className="min-w-0 flex-1 break-all font-mono text-xs">{text}</code>
@@ -31,7 +31,7 @@ function Value({ text, label }: { text: string; label: string }) {
   );
 }
 
-const Step = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (
+export const Step = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (
   <li className="flex gap-3">
     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold dark:bg-zinc-900">{n}</span>
     <div className="min-w-0 flex-1 text-sm">
@@ -41,7 +41,7 @@ const Step = ({ n, title, children }: { n: number; title: string; children: Reac
   </li>
 );
 
-const B = ({ children }: { children: React.ReactNode }) => <span className="font-medium text-zinc-200">{children}</span>;
+export const B = ({ children }: { children: React.ReactNode }) => <span className="font-medium text-zinc-200">{children}</span>;
 
 /** Connect-your-iPhone guide: a token for the Shortcut, the address, and the exact steps. */
 export function IphoneSetup({ lastImport }: { lastImport: string | null }) {

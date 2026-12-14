@@ -14,6 +14,7 @@ import (
 
 	"github.com/siddharth/lifeos/backend/internal/config"
 	"github.com/siddharth/lifeos/backend/internal/modules/assistant"
+	"github.com/siddharth/lifeos/backend/internal/modules/drops"
 	"github.com/siddharth/lifeos/backend/internal/modules/finance"
 	"github.com/siddharth/lifeos/backend/internal/modules/integrations"
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
@@ -146,6 +147,9 @@ func run() error {
 	}
 	semanticSvc := semantic.NewService(db, embed.New(cfg.Embed.URL, cfg.Embed.Model), docs, log)
 	mux.HandleFunc(semantic.TypeIndex, semanticSvc.HandleIndex)
+	if docs != nil {
+		mux.HandleFunc(drops.TypeCleanup, drops.NewService(db, docs, nil, drops.LimitsFrom(cfg.Storage), log).HandleCleanup)
+	}
 
 	server := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:     cfg.WorkerConcurrency,
@@ -167,7 +171,7 @@ func run() error {
 	}
 
 	// Reminders are checked every minute; digests hourly (each user picks their local hour).
-	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals, "10 * * * *": assistant.TypeWeeklyReports, "@every 2m": semantic.TypeIndex} {
+	for spec, task := range map[string]string{"@every 1m": notifications.TypeScan, "0 * * * *": notifications.TypeDigest, "5 * * * *": finance.TypeRenewals, "10 * * * *": assistant.TypeWeeklyReports, "@every 2m": semantic.TypeIndex, "20 * * * *": drops.TypeCleanup} {
 		if _, err := scheduler.Register(spec, asynq.NewTask(task, nil), asynq.Unique(50*time.Second), asynq.MaxRetry(1)); err != nil {
 			return err
 		}

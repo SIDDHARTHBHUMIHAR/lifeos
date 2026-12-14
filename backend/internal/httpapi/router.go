@@ -16,6 +16,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/assistant"
 	"github.com/siddharth/lifeos/backend/internal/modules/auth"
 	"github.com/siddharth/lifeos/backend/internal/modules/calendar"
+	"github.com/siddharth/lifeos/backend/internal/modules/drops"
 	"github.com/siddharth/lifeos/backend/internal/modules/finance"
 	"github.com/siddharth/lifeos/backend/internal/modules/fitness"
 	"github.com/siddharth/lifeos/backend/internal/modules/github"
@@ -148,6 +149,10 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	knowledge.NewHandler(knowledgeSvc).RegisterRoutes(v1, requireAuth)
 	tokensSvc := tokens.NewService(d.DB)
+	if store != nil {
+		dropsSvc := drops.NewService(d.DB, store, notificationsSvc, drops.LimitsFrom(d.Config.Storage), d.Log)
+		drops.NewHandler(dropsSvc).RegisterRoutes(v1, requireAuth, tokensSvc.SessionOrToken(requireAuth, tokens.ScopeDropWrite))
+	}
 	tokens.NewHandler(tokensSvc).RegisterRoutes(v1, requireAuth)
 	fitness.NewHandler(fitness.NewService(d.DB), limiter).RegisterRoutes(v1, requireAuth, tokensSvc.Require(tokens.ScopeHealthWrite))
 

@@ -88,7 +88,7 @@ services:
     entrypoint: ["/usr/local/bin/worker"]
     environment: *backend-env
     volumes:
-      - uploads:/data/uploads:ro
+      - uploads:/data/uploads
     depends_on:
       migrate:
         condition: service_completed_successfully

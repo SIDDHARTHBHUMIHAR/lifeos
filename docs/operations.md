@@ -173,6 +173,14 @@ copy `backups/` back, then `make prod-restore file=…`.
 - Running the Shortcut by hand with **Show Result** shows what was saved and which fields
   were ignored or rejected.
 
+## Drop
+
+- Settings in `.env`: `DROP_MAX_FILE_MB` (200), `DROP_QUOTA_MB` (3072), `DROP_TTL_DAYS` (7); apply
+  with `make prod-restart`. Caddy accepts up to 1 GB per request on `/api/v1/drops`.
+- Files live in the `uploads` volume next to documents (and are in backups while they exist);
+  the worker deletes expired drops hourly.
+- Phone setup is on the Drop page (Phone setup). A lost iPhone: delete its token there.
+
 ## Rotating secrets
 
 | Secret | How | Effect |

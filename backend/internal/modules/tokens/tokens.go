@@ -28,13 +28,14 @@ import (
 
 const (
 	ScopeHealthWrite = "health:write"
+	ScopeDropWrite   = "drop:write"
 	tokenPrefix      = "lifeos_pat_"
 	maxPerUser       = 20
 )
 
 var (
 	ErrNotFound = errors.New("token not found")
-	validScopes = []string{ScopeHealthWrite}
+	validScopes = []string{ScopeHealthWrite, ScopeDropWrite}
 )
 
 type Token struct {
@@ -113,22 +114,33 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	return nil
 }
 
+// NameKey is where Require stores the token's name in the request context (e.g. "iPhone").
+const NameKey = "token_name"
+
 // Authenticate returns the owner of a token that has the scope.
 func (s *Service) Authenticate(ctx context.Context, secret, scope string) (uuid.UUID, bool) {
-	if !strings.HasPrefix(secret, tokenPrefix) || len(secret) > 100 {
+	t, ok := s.authenticate(ctx, secret, scope)
+	if !ok {
 		return uuid.Nil, false
+	}
+	return t.UserID, true
+}
+
+func (s *Service) authenticate(ctx context.Context, secret, scope string) (*Token, bool) {
+	if !strings.HasPrefix(secret, tokenPrefix) || len(secret) > 100 {
+		return nil, false
 	}
 	var t Token
 	if err := s.db.WithContext(ctx).Where("token_hash = ?", hash(secret)).First(&t).Error; err != nil {
-		return uuid.Nil, false
+		return nil, false
 	}
 	if !slices.Contains(t.Scopes, scope) {
-		return uuid.Nil, false
+		return nil, false
 	}
 	if t.LastUsedAt == nil || time.Since(*t.LastUsedAt) > time.Minute {
 		s.db.WithContext(ctx).Model(&Token{}).Where("id = ?", t.ID).Update("last_used_at", time.Now().UTC())
 	}
-	return t.UserID, true
+	return &t, true
 }
 
 // Require authenticates a request by its "Authorization: Bearer <token>" header (no cookies),
@@ -142,13 +154,27 @@ func (s *Service) Require(scope string) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		userID, ok := s.Authenticate(c.Request.Context(), strings.TrimSpace(secret), scope)
+		t, ok := s.authenticate(c.Request.Context(), strings.TrimSpace(secret), scope)
 		if !ok {
 			response.Error(c, http.StatusUnauthorized, "unauthorized", "this token is not valid (deleted, mistyped, or not allowed to do this)", nil)
 			c.Abort()
 			return
 		}
-		authctx.Set(c, userID, uuid.Nil)
+		authctx.Set(c, t.UserID, uuid.Nil)
+		c.Set(NameKey, t.Name)
+	}
+}
+
+// SessionOrToken accepts a browser session, or a bearer token with the scope when the request
+// carries an Authorization header (an iPhone Shortcut).
+func (s *Service) SessionOrToken(session gin.HandlerFunc, scope string) gin.HandlerFunc {
+	token := s.Require(scope)
+	return func(c *gin.Context) {
+		if c.GetHeader("Authorization") != "" {
+			token(c)
+			return
+		}
+		session(c)
 	}
 }
 

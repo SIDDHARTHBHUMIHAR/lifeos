@@ -110,7 +110,7 @@ services:
     entrypoint: ["/usr/local/bin/worker"]
     environment: *backend-env
     volumes:
-      - uploads:/data/uploads:ro # document text for search
+      - uploads:/data/uploads # document text for search; deletes expired Drop files
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

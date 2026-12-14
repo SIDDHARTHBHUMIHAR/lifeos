@@ -42,6 +42,7 @@ var kinds = []Kind{
 	{notify.KindSubscriptionRenewal, "Upcoming subscription renewals", true, true, false},
 	{notify.KindWeeklyReport, "Weekly AI report", true, true, true},
 	{notify.KindSystemAlert, "System alerts (server owner)", true, true, true},
+	{notify.KindDrop, "Files and text sent to Drop", false, false, true},
 }
 
 type Notification struct {

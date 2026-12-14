@@ -14,6 +14,13 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#050508",
     theme_color: "#050508",
     categories: ["productivity", "lifestyle", "finance"],
+    // LifeOS appears in Android's Share menu: shared files, text and links go to Drop.
+    share_target: {
+      action: "/drop/share",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "files", accept: ["*/*"] }] },
+    },
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
@@ -25,6 +32,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Tasks", url: "/tasks", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Calendar", url: "/calendar", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Add an expense", url: "/finance", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Drop", url: "/drop", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

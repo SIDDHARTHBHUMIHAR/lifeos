@@ -82,6 +82,10 @@ type StorageConfig struct {
 	Dir         string
 	MaxFileMB   int
 	UserQuotaMB int
+	// Drop (decision 31): per-file limit, total per user, and days until a drop expires.
+	DropMaxFileMB int
+	DropQuotaMB   int
+	DropTTLDays   int
 }
 
 // SMTPConfig configures outgoing email. Leaving Host empty disables email notifications.
@@ -197,6 +201,10 @@ func Load() (*Config, error) {
 		Dir:         getEnv("STORAGE_DIR", "./data/uploads"),
 		MaxFileMB:   getEnvInt("STORAGE_MAX_FILE_MB", 20),
 		UserQuotaMB: getEnvInt("STORAGE_USER_QUOTA_MB", 1024),
+		// Sized for a small disk; raise them in .env when there's room.
+		DropMaxFileMB: getEnvInt("DROP_MAX_FILE_MB", 200),
+		DropQuotaMB:   getEnvInt("DROP_QUOTA_MB", 3072),
+		DropTTLDays:   getEnvInt("DROP_TTL_DAYS", 7),
 	}
 	cfg.MetricsAddr = os.Getenv("METRICS_ADDR")
 	cfg.OwnerEmails = splitCSV(os.Getenv("OWNER_EMAILS"))

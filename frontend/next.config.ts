@@ -24,7 +24,8 @@ const nextConfig: NextConfig = {
               // React's development tooling needs eval; production builds don't.
               `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://avatars.githubusercontent.com",
+              `img-src 'self' data: blob: https://avatars.githubusercontent.com${apiOrigin ? " " + apiOrigin : ""}`,
+              `media-src 'self' blob:${apiOrigin ? " " + apiOrigin : ""}`,
               "font-src 'self' data:",
               `connect-src 'self'${apiOrigin ? " " + apiOrigin : ""}`,
               "worker-src 'self'",

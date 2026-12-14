@@ -19,6 +19,7 @@ const (
 	KindWeeklyReport        = "weekly_report"
 	KindSystemAlert         = "system_alert" // owners only: monitoring alerts
 	KindTest                = "test"
+	KindDrop                = "drop" // a file or text sent to Drop from another device
 )
 
 type Notification struct {

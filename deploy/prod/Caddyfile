@@ -23,8 +23,15 @@
 
 	@api path /api/*
 	handle @api {
-		request_body {
-			max_size 25MB # documents are capped at 20 MB by the API
+		# Documents are capped at 20 MB by the API; Drop takes larger files (DROP_MAX_FILE_MB,
+		# several per request), which the API checks again.
+		@drop path /api/v1/drops
+		request_body @drop {
+			max_size 1GB
+		}
+		@notdrop not path /api/v1/drops
+		request_body @notdrop {
+			max_size 25MB
 		}
 		reverse_proxy api:8000
 	}

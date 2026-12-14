@@ -7,7 +7,7 @@
 //   Responses served from the save are marked with x-lifeos-saved-at. Sign-in/sign-out and
 //   documents are never saved; the app wipes the saved data on sign-in and sign-out, and a 401
 //   (session ended) wipes it here.
-const VERSION = "v5";
+const VERSION = "v6";
 const STATIC = `lifeos-static-${VERSION}`;
 const PAGES = `lifeos-pages-${VERSION}`;
 const API = "lifeos-api"; // not versioned: survives worker updates, cleared by the app
@@ -32,8 +32,13 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+  // Android's Share menu (manifest share_target) posts here: send it to Drop, then open Drop.
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/drop/share") {
+    event.respondWith(shareToDrop(req));
+    return;
+  }
+  if (req.method !== "GET") return;
 
   if (API_BASE && req.url.startsWith(API_BASE + "/")) {
     const path = req.url.slice(API_BASE.length);
@@ -53,6 +58,38 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(pageNetworkFirst(req));
 });
+
+// shareToDrop forwards what was shared (files, text, a link) to the Drop API with the
+// signed-in session, and opens the Drop page with the outcome.
+async function shareToDrop(req) {
+  let status = "sent";
+  try {
+    const shared = await req.formData();
+    const out = new FormData();
+    let n = 0;
+    for (const f of shared.getAll("files")) {
+      if (f && typeof f !== "string" && f.size > 0) {
+        out.append("files", f, f.name || "file");
+        n++;
+      }
+    }
+    const text = ["title", "text", "url"].map((k) => shared.get(k)).filter((v) => typeof v === "string" && v.trim()).join("\n");
+    if (text) {
+      out.append("text", text);
+      n++;
+    }
+    if (n === 0) {
+      status = "empty";
+    } else {
+      const res = await fetch(`${API_BASE || "/api/v1"}/drops`, { method: "POST", body: out, credentials: "include" });
+      if (res.status === 401) status = "signin";
+      else if (!res.ok) status = "failed";
+    }
+  } catch {
+    status = "offline";
+  }
+  return Response.redirect(`/drop?shared=${status}`, 303);
+}
 
 async function cacheFirst(req) {
   const cache = await caches.open(STATIC);
