@@ -23,6 +23,7 @@ const icons = {
   insights: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   habits: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z",
   fitness: "M3 12h4l2-5 4 10 2-5h6",
+  play: "M7.5 6h9A4.5 4.5 0 0 1 21 10.5v3.4a3.1 3.1 0 0 1-5.6 1.8L14 14h-4l-1.4 1.7A3.1 3.1 0 0 1 3 13.9v-3.4A4.5 4.5 0 0 1 7.5 6ZM7 9v4M5 11h4M15.5 10.5h.01M17.5 12.5h.01",
   drop: "M12 3v12M7 10l5 5 5-5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17",
   finance: "M3 7h18v12H3ZM3 11h18M7 15h3",
   knowledge: "M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5ZM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13Z",
@@ -50,6 +51,7 @@ const secondary: Item[] = [
   { href: "/knowledge", label: "Knowledge", icon: icons.knowledge },
   { href: "/developer", label: "Developer", icon: icons.developer },
   { href: "/drop", label: "Drop", icon: icons.drop },
+  { href: "/play", label: "Play", icon: icons.play },
   { href: "/settings/profile", label: "Settings", icon: icons.settings, match: "/settings" },
 ];
 
@@ -57,7 +59,7 @@ const secondary: Item[] = [
 const groups: { title: string; items: Item[] }[] = [
   { title: "Today", items: primary },
   { title: "Plan", items: secondary.slice(0, 4) },
-  { title: "Life", items: secondary.slice(4, 9) },
+  { title: "Life", items: secondary.slice(4, 10) },
 ];
 
 function isActive(pathname: string, href: string, match?: string) {
@@ -121,7 +123,7 @@ export function Sidebar({ email, onLogout, bell }: { email: string; onLogout: ()
         ))}
       </nav>
       <div className="border-t border-white/[0.06] p-4">
-        <NavLink item={secondary[9]} pathname={pathname} />
+        <NavLink item={secondary[10]} pathname={pathname} />
         <div className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-xs font-semibold text-white">
             {email.slice(0, 1).toUpperCase()}
