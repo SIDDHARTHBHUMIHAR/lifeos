@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LifeOS</title>
+  <meta name="description" content="LifeOS: a personal operating system for tasks, calendar, habits, fitness, finance and knowledge. Self-hosted on one PC for zero cost." />
+  <meta name="theme-color" content="#060203" />
+  <meta property="og:title" content="LifeOS: my personal operating system" />
+  <meta property="og:description" content="Tasks, calendar, habits, fitness, finance, knowledge and an AI assistant in one self-hosted app. Go, Next.js, PostgreSQL. Zero cost." />
+  <meta property="og:image" content="media/dashboard.jpg" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23dc1f3a'/%3E%3Cpath d='M12 5v4M12 15v4M5 12h4M15 12h4M7.1 7.1l2.1 2.1M14.8 14.8l2.1 2.1M16.9 7.1l-2.1 2.1M9.2 14.8l-2.1 2.1' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060203;
+      --panel: #0f0607;
+      --text: #f3ebe7;
+      --muted: #a8958f;
+      --dim: #6f5c58;
+      --line: rgb(255 70 80 / 0.12);
+      --red: #dc1f3a;
+      --red-hi: #ff4d4d;
+      --red-deep: #7a0c1c;
+      --display: "Chakra Petch", system-ui, sans-serif;
+      --sans: Geist, system-ui, sans-serif;
+      --mono: "Geist Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+    img, video { display: block; max-width: 100%; }
+    a { color: inherit; }
+    .wrap { width: min(1160px, 100% - 32px); margin: 0 auto; }
+
+    /* Ambient light behind everything. */
+    .ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(60vmax 50vmax at 10% -10%, rgb(122 12 28 / 0.5), transparent 60%),
+        radial-gradient(45vmax 45vmax at 100% 30%, rgb(220 31 58 / 0.14), transparent 60%),
+        radial-gradient(50vmax 40vmax at 40% 110%, rgb(58 7 16 / 0.7), transparent 65%); }
+    .ambient::after { content: ""; position: absolute; inset: 0;
+      background-image: linear-gradient(rgb(255 90 90 / 0.035) 1px, transparent 1px), linear-gradient(90deg, rgb(255 90 90 / 0.035) 1px, transparent 1px);
+      background-size: 64px 64px; mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%); }
+
+    .hud { font: 500 12px/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--red-hi); }
+
+    /* Nav */
+    nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); background: rgb(6 2 3 / 0.7); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 18px var(--display); letter-spacing: 0.06em; }
+    .brand .word span { color: var(--red-hi); }
+    .mark { width: 32px; height: 32px; border-radius: 7px; display: grid; place-items: center; background: linear-gradient(135deg, var(--red-deep), var(--red) 55%, var(--red-hi)); box-shadow: 0 0 22px -4px rgb(220 31 58 / 0.7); }
+    .mark svg { width: 20px; height: 20px; }
+    nav .links { display: flex; gap: 22px; font-size: 15px; }
+    nav .links a { text-decoration: none; color: var(--muted); }
+    nav .links a:hover { color: var(--text); }
+
+    /* Hero */
+    header.hero { padding: 88px 0 40px; text-align: center; }
+    h1 { font: 700 clamp(44px, 7.5vw, 92px)/1.02 var(--display); letter-spacing: 0.01em; margin: 18px 0 0; }
+    h1 em { font-style: normal; color: var(--red-hi); text-shadow: 0 0 40px rgb(255 77 77 / 0.45); }
+    .lede { max-width: 720px; margin: 22px auto 0; font-size: clamp(17px, 2.1vw, 21px); color: #d9cbc6; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 32px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px; border: 1px solid rgb(255 255 255 / 0.14); color: var(--text); transition: border-color .2s, transform .2s, box-shadow .2s; }
+    .btn:hover { border-color: rgb(255 77 77 / 0.6); transform: translateY(-1px); }
+    .btn.primary { border-color: transparent; background: linear-gradient(135deg, var(--red-deep), var(--red) 55%, var(--red-hi)); box-shadow: 0 10px 30px -10px rgb(220 31 58 / 0.8); }
+    .btn.soon { color: var(--dim); border-style: dashed; cursor: default; }
+    .btn.soon:hover { transform: none; border-color: rgb(255 255 255 / 0.14); }
+
+    .video { margin: 48px auto 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 40px 120px -40px rgb(220 31 58 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.03) inset; background: #000; }
+    .video video { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 56px; }
+    .facts div { padding: 22px 20px; border-left: 1px solid var(--line); }
+    .facts div:first-child { border-left: 0; }
+    .facts b { display: block; font: 600 26px var(--display); }
+    .facts span { color: var(--muted); font-size: 15px; }
+
+    section { padding: 96px 0 0; }
+    h2 { font: 600 clamp(30px, 4vw, 46px)/1.1 var(--display); margin: 12px 0 0; }
+    .sub { color: var(--muted); max-width: 680px; margin-top: 12px; }
+
+    /* Gallery */
+    .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 40px; }
+    .shot { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); transition: border-color .25s, transform .35s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
+    .shot:hover { border-color: rgb(255 77 77 / 0.45); transform: translateY(-3px); box-shadow: 0 24px 60px -30px rgb(220 31 58 / 0.7); }
+    .shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
+    .shot figcaption { padding: 16px 18px 18px; }
+    .shot h3 { font: 600 20px var(--display); margin: 6px 0 4px; }
+    .shot p { margin: 0; color: var(--muted); font-size: 15px; }
+    .shot.wide { grid-column: span 2; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .chip { font: 500 14px var(--mono); letter-spacing: 0.04em; padding: 9px 14px; border: 1px solid rgb(255 77 77 / 0.28); background: rgb(220 31 58 / 0.06); border-radius: 6px; }
+
+    /* Engineering */
+    .eng { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; }
+    .card { border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(180deg, rgb(48 14 19 / 0.4), rgb(14 6 8 / 0.75)); padding: 24px; }
+    .card h3 { font: 600 21px var(--display); margin: 8px 0 12px; }
+    .card ul { margin: 0; padding-left: 18px; color: #d9cbc6; }
+    .card li { margin: 6px 0; }
+    .card li::marker { color: var(--red-hi); }
+
+    .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+    .flow .step { font: 500 13px var(--mono); padding: 8px 12px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 6px; background: rgb(0 0 0 / 0.3); }
+    .flow .step.hot { border-color: rgb(255 77 77 / 0.5); color: #ffd6cf; }
+    .flow .arrow { color: var(--red-hi); font-family: var(--mono); }
+
+    .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 40px; }
+    .stack div { border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: rgb(0 0 0 / 0.25); }
+    .stack b { display: block; font: 600 17px var(--display); }
+    .stack span { color: var(--muted); font-size: 14px; }
+
+    footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 36px 0 60px; color: var(--muted); font-size: 15px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+
+    .reveal { opacity: 0; transform: translateY(22px); transition: opacity .8s ease, transform .9s cubic-bezier(.22,1,.36,1); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @media (max-width: 820px) {
+      nav .links { display: none; }
+      header.hero { padding-top: 56px; }
+      .facts { grid-template-columns: repeat(2, 1fr); }
+      .facts div:nth-child(3) { border-left: 0; }
+      .facts div:nth-child(n+3) { border-top: 1px solid var(--line); }
+      .gallery, .eng { grid-template-columns: 1fr; }
+      .shot.wide { grid-column: auto; }
+      section { padding-top: 72px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .btn, .shot { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <nav>
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="LifeOS home">
+        <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v6M12 15v6M3 12h6M15 12h6M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/></svg></span>
+        <span class="word">LIFE<span>OS</span></span>
+      </a>
+      <div class="links">
+        <a href="#demo">Demo</a>
+        <a href="#features">Features</a>
+        <a href="#engineering">Engineering</a>
+        <a href="https://github.com/SIDDHARTHBHUMIHAR/lifeos">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="wrap">
+      <p class="hud">A personal operating system</p>
+      <h1>My whole life,<br /><em>in one system.</em></h1>
+      <p class="lede">Tasks, calendar, habits, fitness, finance, notes and an AI assistant in one app. I designed and built it, and it runs on my own PC: private, reachable only from my devices, and free to run.</p>
+      <div class="cta">
+        <a class="btn primary" href="#demo">▶ Watch the demo</a>
+        <a class="btn" href="https://github.com/SIDDHARTHBHUMIHAR/lifeos">View the code</a>
+        <span class="btn soon" title="A public demo with sample data is on the way">Live demo · coming soon</span>
+      </div>
+
+      <div class="video" id="demo">
+        <video controls playsinline preload="metadata" poster="media/dashboard.jpg" aria-label="LifeOS demo video, 1 minute 49 seconds, no sound">
+          <source src="media/lifeos-demo.mp4" type="video/mp4" />
+          Your browser can't play this video. <a href="media/lifeos-demo.mp4">Download it</a>.
+        </video>
+      </div>
+
+      <div class="facts">
+        <div><b>15 zones</b><span>One app instead of a dozen</span></div>
+        <div><b>₹0 / month</b><span>Self-hosted, free tiers only</span></div>
+        <div><b>Go + Next.js</b><span>API, worker and web app</span></div>
+        <div><b>CI → staging → prod</b><span>Every change tested on a copy of real data</span></div>
+      </div>
+    </div>
+  </header>
+
+  <section id="features">
+    <div class="wrap">
+      <p class="hud reveal">Features</p>
+      <h2 class="reveal">Built to be used every day,<br />and to be fun to open.</h2>
+      <p class="sub reveal">Every module is a "zone" with its own look, live numbers and interactions, all running on real data.</p>
+
+      <div class="gallery">
+        <figure class="shot wide reveal">
+          <img src="media/dashboard.jpg" alt="The Command Center dashboard with a written briefing, four vital signs and a world map of zones" loading="lazy" />
+          <figcaption><p class="hud">Command Center</p><h3>A briefing written from my day</h3><p>What's due, what's overdue, the next event, steps and spending, plus a map of every zone with live readouts.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/gamemode.jpg" alt="Game Mode: the interface lit red with scanlines and codenames in the navigation" loading="lazy" />
+          <figcaption><p class="hud">Signature interaction</p><h3>Pull the cord for Game Mode</h3><p>A physics rope hangs from the top of the screen. Pull it and the whole interface switches into a red HUD.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/wheel.jpg" alt="The Zone Wheel: every zone arranged on a ring, with the selected one previewed in the centre" loading="lazy" />
+          <figcaption><p class="hud">Navigation</p><h3>Zone Wheel and command palette</h3><p>Press Z for a radial jump menu, Ctrl+K for a command palette, or g + a letter to go straight to a zone.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/projects.jpg" alt="Mission Control: project cards with status lights, progress rings and an expanded task timeline" loading="lazy" />
+          <figcaption><p class="hud">Mission Control</p><h3>Projects as missions</h3><p>Status lights (on track, at risk, off track), progress rings and a timeline of each project's tasks around today.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/habits.jpg" alt="Daily Challenges: habits with a 7-day strip, streak badges and today's challenge ring" loading="lazy" />
+          <figcaption><p class="hud">Daily Challenges</p><h3>Habits with streaks and flames</h3><p>Streak badges, flames that grow with each streak, and a celebration when the day's challenges are cleared.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/finance.jpg" alt="Treasury: income and expenses, a 12-month chart and an interactive spending donut" loading="lazy" />
+          <figcaption><p class="hud">Treasury</p><h3>Money, at a glance</h3><p>An interactive spending donut, daily spending, budgets, subscriptions, savings goals and bank CSV import.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/knowledge.jpg" alt="Knowledge Vault map: topics linked to notes, bookmarks and learning resources as a graph" loading="lazy" />
+          <figcaption><p class="hud">Knowledge Vault</p><h3>Notes as a living graph</h3><p>Notes, bookmarks, documents and learning, with search by meaning and a map of how topics connect.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/character.jpg" alt="Character Progression: level badge, skill radar and achievements" loading="lazy" />
+          <figcaption><p class="hud">Character Progression</p><h3>XP from real life</h3><p>A level, eight skills and achievements, earned from tasks done, habits kept, step goals, notes and commits.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/arcade.jpg" alt="Ridgeline: a red rover driving over hills in the built-in arcade game" loading="lazy" />
+          <figcaption><p class="hud">Arcade</p><h3>A game for the breaks</h3><p>Ridgeline, an original hill-driving game with its own physics, touch controls and records saved per account.</p></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="media/calendar.jpg" alt="Timeline Center: a three-week agenda with a live countdown and a 'now' line" loading="lazy" />
+          <figcaption><p class="hud">Timeline Center</p><h3>Calendar with a countdown</h3><p>Month and timeline views, recurring events, reminders, and a live T-minus to whatever is next.</p></figcaption>
+        </figure>
+      </div>
+
+      <p class="hud reveal" style="margin-top:56px">Also inside</p>
+      <div class="chips reveal">
+        <span class="chip">AI assistant that can act on my data</span>
+        <span class="chip">Search by meaning (local AI model)</span>
+        <span class="chip">Apple Health via iPhone Shortcut</span>
+        <span class="chip">Drop: send files between my devices</span>
+        <span class="chip">Installable app with push notifications</span>
+        <span class="chip">Works offline, syncs later</span>
+        <span class="chip">GitHub &amp; LeetCode activity</span>
+        <span class="chip">Insights: patterns across my life</span>
+        <span class="chip">Hidden discoveries &amp; unlockable themes</span>
+        <span class="chip">Data export &amp; account deletion</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="engineering">
+    <div class="wrap">
+      <p class="hud reveal">Engineering</p>
+      <h2 class="reveal">Run like a real product,<br />on one PC.</h2>
+      <p class="sub reveal">A Go API and worker, a Next.js app, PostgreSQL and Redis in Docker Compose behind Caddy, reachable only over my Tailscale network. Every change goes through tests, security scans and a staging run on a copy of production data before I approve a release.</p>
+
+      <div class="eng">
+        <div class="card reveal">
+          <p class="hud">Release pipeline</p>
+          <h3>From push to production</h3>
+          <div class="flow" aria-label="Push, then CI, then staging, then approval, then deploy">
+            <span class="step">git push</span><span class="arrow">→</span>
+            <span class="step">CI</span><span class="arrow">→</span>
+            <span class="step hot">staging on prod data</span><span class="arrow">→</span>
+            <span class="step">make release</span><span class="arrow">→</span>
+            <span class="step hot">auto deploy</span>
+          </div>
+          <ul style="margin-top:16px">
+            <li>CI: Go and frontend tests, lint, type checks, production build</li>
+            <li>Security: govulncheck, gosec, npm audit and an OWASP ZAP scan against the running stack</li>
+            <li>Staging restores the latest production backup, runs migrations and smoke tests</li>
+            <li>Deploys only approved, staged versions; health checks with automatic rollback</li>
+          </ul>
+        </div>
+        <div class="card reveal">
+          <p class="hud">Operations</p>
+          <h3>Backups, monitoring, privacy</h3>
+          <ul>
+            <li>Nightly encrypted backups (age), with an automatic restore test every week</li>
+            <li>Prometheus, Grafana and Alertmanager; alerts arrive as push notifications</li>
+            <li>Not on the public internet: Tailscale only, HTTPS via Caddy</li>
+            <li>Secure sessions, rate limits, strict security headers, and an audit log of every action the AI takes</li>
+            <li>Every design decision written down: 33 so far</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="reveal"><b>Go</b><span>Gin, GORM, modular monolith</span></div>
+        <div class="reveal"><b>Next.js · React</b><span>TypeScript, Tailwind, PWA</span></div>
+        <div class="reveal"><b>PostgreSQL</b><span>25 migrations</span></div>
+        <div class="reveal"><b>Redis</b><span>Jobs, rate limits, cache</span></div>
+        <div class="reveal"><b>Docker · Caddy</b><span>Compose, automatic HTTPS</span></div>
+        <div class="reveal"><b>Tailscale</b><span>Private network</span></div>
+        <div class="reveal"><b>GitHub Actions</b><span>CI, images, releases</span></div>
+        <div class="reveal"><b>Free-tier AI</b><span>OpenAI-compatible client</span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <span>LifeOS · designed and built by Siddharth</span>
+      <span><a href="https://github.com/SIDDHARTHBHUMIHAR/lifeos">Source on GitHub</a> · <a href="media/lifeos-demo.mp4">Download the demo (MP4)</a></span>
+    </div>
+  </footer>
+
+  <script>
+    // Reveal sections as they scroll into view (everything shows at once with reduced motion).
+    (function () {
+      var els = document.querySelectorAll(".reveal");
+      if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        els.forEach(function (e) { e.classList.add("in"); });
+        return;
+      }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+        });
+      }, { rootMargin: "0px 0px -8% 0px" });
+      els.forEach(function (e) { io.observe(e); });
+    })();
+  </script>
+</body>
+</html>
