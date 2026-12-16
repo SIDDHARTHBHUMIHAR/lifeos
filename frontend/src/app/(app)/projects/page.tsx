@@ -25,7 +25,7 @@ const input =
 export default function ProjectsPage() {
   const { user } = useAuth();
   const today = todayIn(user?.profile?.timezone);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[] | null>(null); // null until loaded
   const [tasks, setTasks] = useState<Task[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -65,9 +65,9 @@ export default function ProjectsPage() {
           </label>
         </div>
         <NameColorForm placeholder="New project name" endpoint="/projects" onCreated={load} />
-        {projects.length === 0 && <p className="text-sm text-zinc-500">No projects yet.</p>}
+        {projects?.length === 0 && <p className="text-sm text-zinc-500">No projects yet.</p>}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p, i) => {
+          {projects?.map((p, i) => {
             const total = p.open_tasks + p.done_tasks;
             const list = byProject.get(p.id) ?? [];
             const openList = list.filter((t) => t.status !== "done");
