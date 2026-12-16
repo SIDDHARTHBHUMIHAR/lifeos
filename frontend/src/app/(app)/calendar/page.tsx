@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EventEditor } from "@/components/calendar/event-editor";
+import { NextUp, TIMELINE_DAYS, Timeline } from "@/components/calendar/timeline";
+import { useExperience } from "@/lib/experience";
 import { useAuth } from "@/lib/auth";
 import { type CalEvent, type CalendarView, type Occurrence, addDays, calendarApi, localParts, monthGrid, occurrenceDays } from "@/lib/calendar";
 import { type Task, colorVar, onColor, taskApi, todayIn } from "@/lib/tasks";
@@ -17,6 +19,9 @@ export default function CalendarPage() {
   const [view, setView] = useState<CalendarView | null>(null);
   const [editing, setEditing] = useState<{ event: CalEvent | null; date: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"month" | "timeline">("month");
+  const [upcoming, setUpcoming] = useState<CalendarView | null>(null);
+  const { sfx } = useExperience();
 
   const grid = useMemo(() => monthGrid(anchor), [anchor]);
   const load = useCallback(() => {
@@ -24,7 +29,20 @@ export default function CalendarPage() {
       .view(grid[0], grid[41])
       .then(setView)
       .catch((e: Error) => setError(e.message));
-  }, [grid]);
+    calendarApi
+      .view(today, addDays(today, TIMELINE_DAYS))
+      .then(setUpcoming)
+      .catch(() => setUpcoming(null));
+  }, [grid, today]);
+
+  async function toggleTask(t: Task) {
+    if (t.status === "done") await taskApi.update(t.id, { status: "todo" }, t.updated_at);
+    else {
+      sfx("complete");
+      await taskApi.complete(t.id);
+    }
+    load();
+  }
   useEffect(load, [load]);
 
   // Bucket occurrences and tasks by local date.
@@ -51,8 +69,23 @@ export default function CalendarPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{monthLabel}</h1>
-        <div className="flex items-center gap-2 text-sm">
+        <h1 className="text-2xl font-semibold tracking-tight">{mode === "month" ? monthLabel : "Next three weeks"}</h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="flex rounded-lg border border-zinc-300 p-0.5 dark:border-zinc-700" role="tablist" aria-label="View">
+            {(["month", "timeline"] as const).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => setMode(m)}
+                className={`rounded-md px-3 py-1 capitalize ${mode === m ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : ""}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          {mode === "month" && (
+            <>
           <button onClick={() => shift(-1)} className={navBtn} aria-label="Previous month">
             ←
           </button>
@@ -68,6 +101,8 @@ export default function CalendarPage() {
           <button onClick={() => shift(1)} className={navBtn} aria-label="Next month">
             →
           </button>
+            </>
+          )}
           <button onClick={() => setEditing({ event: null, date: selected })} className="rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
             New event
           </button>
@@ -75,8 +110,13 @@ export default function CalendarPage() {
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
 
+      <NextUp events={upcoming?.events ?? []} tz={tz} onOpen={(e) => setEditing({ event: e, date: today })} />
+
+      {mode === "timeline" ? (
+        <Timeline view={upcoming} today={today} tz={tz} onOpen={(e) => setEditing({ event: e, date: today })} onToggleTask={toggleTask} />
+      ) : (
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
+        <div key={anchor.slice(0, 7)} className="month-swap overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
           <div className="grid grid-cols-7 border-b border-zinc-200 text-center text-xs text-zinc-500 dark:border-zinc-800">
             {weekHeader.map((d) => (
               <div key={d} className="py-2">
@@ -101,7 +141,7 @@ export default function CalendarPage() {
                   }`}
                 >
                   <span
-                    className={`self-start rounded-full px-1.5 text-xs ${d === today ? "bg-zinc-900 font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900" : inMonth ? "" : "text-zinc-400 dark:text-zinc-600"}`}
+                    className={`self-start rounded-full px-1.5 text-xs ${d === today ? "bg-zinc-900 font-semibold text-white shadow-[0_0_12px_rgb(var(--accent-rgb))] dark:bg-zinc-100 dark:text-zinc-900" : inMonth ? "" : "text-zinc-400 dark:text-zinc-600"}`}
                   >
                     {Number(d.slice(8))}
                   </span>
@@ -143,6 +183,7 @@ export default function CalendarPage() {
           onNext={() => setSelected(addDays(selected, 1))}
         />
       </div>
+      )}
 
       {editing && (
         <EventEditor

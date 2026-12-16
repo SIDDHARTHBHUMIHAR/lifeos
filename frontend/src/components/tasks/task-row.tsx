@@ -3,6 +3,9 @@
 import { useExperience } from "@/lib/experience";
 import { type Category, type Project, type Task, colorVar, describeRecurrence, formatDue, priorities } from "@/lib/tasks";
 
+// Bar colours by priority (None → Urgent); urgent work glows.
+export const priorityBar = ["transparent", "#7a6561", "#fbbf24", "#ff8a3d", "#ff3b4a"];
+
 const priorityTone = ["", "text-zinc-500", "text-amber-600 dark:text-amber-400", "text-orange-600 dark:text-orange-400", "text-red-600 dark:text-red-400"];
 
 type Props = {
@@ -20,7 +23,14 @@ export function TaskRow({ task, project, category, today, onToggle, onOpen, comp
   const overdue = !done && task.due_date !== null && task.due_date < today;
   const { celebrateAt, sfx } = useExperience();
   return (
-    <div className="flex items-start gap-3">
+    <div className="relative flex items-start gap-3">
+      {task.priority > 0 && !done && (
+        <span
+          aria-hidden
+          className="absolute top-0.5 bottom-0.5 -left-3 w-[3px] rounded-full"
+          style={{ background: priorityBar[task.priority], boxShadow: task.priority >= 3 ? `0 0 8px ${priorityBar[task.priority]}` : "none" }}
+        />
+      )}
       <input
         type="checkbox"
         checked={done}

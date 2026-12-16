@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ActivityRings } from "@/components/fitness/activity-rings";
+import { TrainingWeek } from "@/components/fitness/training-week";
+import { SkillPanel } from "@/components/experience/skill-panel";
+import { Flame } from "@/components/experience/viz";
 import { IphoneSetup } from "@/components/fitness/iphone-setup";
 import { MiniBars } from "@/components/insights/mini-bars";
 import { ApiRequestError } from "@/lib/api";
@@ -26,6 +29,7 @@ export default function FitnessPage() {
   const [days, setDays] = useState<(typeof ranges)[number]>(30);
   const [data, setData] = useState<Summary | null>(null);
   const [setup, setSetup] = useState(false);
+
 
   const load = useCallback(() => {
     fitnessApi
@@ -101,9 +105,10 @@ export default function FitnessPage() {
             </div>
             <p className="mt-3 text-sm">
               {data.step_streak > 0 ? (
-                <>
-                  🔥 <span className="font-medium">{data.step_streak}-day streak</span> <span className="text-zinc-500">at your step goal</span>
-                </>
+                <span className="flex items-center gap-2">
+                  <Flame heat={Math.min(1, data.step_streak / 14)} size={24} />
+                  <span className="font-medium">{data.step_streak}-day streak</span> <span className="text-zinc-500">at your step goal</span>
+                </span>
               ) : (
                 <span className="text-zinc-500">Reach your step goal to start a streak.</span>
               )}
@@ -111,6 +116,10 @@ export default function FitnessPage() {
           </div>
         </section>
       </div>
+
+      {data.last_import && <TrainingWeek days={data.days} goals={data.goals} colors={ringColor} />}
+
+      <SkillPanel skill="vitality" />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((k) => {
@@ -190,3 +199,4 @@ function GoalsEditor({ goals, onSaved }: { goals: Goals; onSaved: () => void }) 
     </details>
   );
 }
+

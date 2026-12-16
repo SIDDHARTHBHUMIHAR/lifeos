@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { Flame, ProgressRing } from "@/components/experience/viz";
 import { useExperience } from "@/lib/experience";
 import { type Habit, habitApi } from "@/lib/habits";
 import { type Color, colorVar, colors, onColor, todayIn, weekdayNames } from "@/lib/tasks";
@@ -21,8 +22,12 @@ const healthMetrics = [
 const input =
   "rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:focus:border-zinc-100";
 
+// Streak milestones: each one is a badge on the habit once its best streak reaches it.
+const MILESTONES = [3, 7, 14, 30, 100];
+
 export default function HabitsPage() {
   const { user } = useAuth();
+  const { celebrate, sfx } = useExperience();
   const today = todayIn(user?.profile?.timezone);
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +46,14 @@ export default function HabitsPage() {
     try {
       const updated = await habitApi.setDone(h.id, day, done);
       setHabits((all) => all?.map((x) => (x.id === h.id ? updated : x)) ?? null);
+      // Clearing the last open challenge of the day earns the big celebration.
+      const dueNow = (habits ?? []).map((x) => (x.id === h.id ? updated : x)).filter((x) => x.stats.scheduled_today);
+      if (done && day === today && dueNow.length > 0 && dueNow.every((x) => x.stats.done_today)) {
+        setTimeout(() => {
+          celebrate(innerWidth / 2, innerHeight / 3, "big");
+          sfx("unlock");
+        }, 250);
+      }
     } catch {
       load();
     }
@@ -51,12 +64,28 @@ export default function HabitsPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Habits</h1>
-        {habits && habits.length > 0 && (
-          <p className="mt-1 text-sm text-zinc-500">
-            {doneCount} of {due.length} done today
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Habits</h1>
+          {habits && habits.length > 0 && (
+            <p className="mt-1 text-sm text-zinc-500">
+              {due.length > 0 && doneCount === due.length ? "Every challenge cleared today. The flame lives on." : `${doneCount} of ${due.length} done today`}
+            </p>
+          )}
+        </div>
+        {due.length > 0 && (
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <p className="hud-label text-zinc-500">Today&apos;s challenges</p>
+              <p className="font-display text-2xl font-semibold tabular-nums">
+                {doneCount}
+                <span className="text-zinc-600">/{due.length}</span>
+              </p>
+            </div>
+            <ProgressRing ratio={doneCount / due.length} size={64} stroke={6} label={`${doneCount} of ${due.length} challenges done today`}>
+              {doneCount === due.length ? <Flame heat={1} size={26} /> : <span className="font-display text-sm font-semibold">{Math.round((doneCount / due.length) * 100)}%</span>}
+            </ProgressRing>
+          </div>
         )}
       </div>
 
@@ -91,6 +120,26 @@ function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; toda
         <div className="flex items-center gap-2 font-medium">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorVar(h.color) }} />
           <span className="truncate">{h.name}</span>
+          {streak > 0 && (
+            <span className="flex items-center gap-0.5 text-sm" title={`${streak}-${h.stats.streak_unit} streak`}>
+              <Flame heat={Math.min(1, streak / 30)} size={18} />
+              <span className="font-display font-semibold tabular-nums text-[rgb(var(--accent-hi-rgb))]">{streak}</span>
+            </span>
+          )}
+        </div>
+        <div className="mt-1.5 flex gap-1" aria-label={`Streak badges: best ${h.stats.longest_streak}`}>
+          {MILESTONES.map((m) => {
+            const got = h.stats.longest_streak >= m;
+            return (
+              <span
+                key={m}
+                title={got ? `Unlocked: a ${m}-${h.stats.streak_unit} streak` : `Locked: reach a ${m}-${h.stats.streak_unit} streak`}
+                className={`hud-label border px-1.5 py-0.5 text-[9px] ${got ? "border-[rgb(var(--accent-rgb)/0.5)] bg-[rgb(var(--accent-rgb)/0.12)] text-[rgb(var(--accent-hi-rgb))]" : "border-white/[0.06] text-zinc-700"}`}
+              >
+                {m}
+              </span>
+            );
+          })}
         </div>
         <div className="mt-0.5 text-xs text-zinc-500">
           {auto && (
@@ -98,7 +147,7 @@ function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; toda
               ⚡ {auto.label} ≥ {h.health_target?.toLocaleString()} {auto.unit} ·
             </span>
           )}
-          {scheduleText} · {streak > 0 ? `${streak}-${h.stats.streak_unit} streak` : "no streak yet"} · {Math.round(h.stats.completion_30d * 100)}% last 30 days
+          {scheduleText} · {streak > 0 ? `${streak}-${h.stats.streak_unit} streak` : "no streak yet"} · best {h.stats.longest_streak} · {Math.round(h.stats.completion_30d * 100)}% last 30 days
         </div>
       </div>
 

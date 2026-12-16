@@ -289,11 +289,34 @@ main h1 {
 /* XP bars fill on arrival. */
 .xp-fill { transform-origin: left; animation: xp-fill 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes xp-fill { from { transform: scaleX(0); } }
+@keyframes grow-up { from { transform: scaleY(0); } }
 
 /* A ring that pulses outwards: live indicators. */
 .pulse-ring { position: relative; }
 .pulse-ring::after { content: ""; position: absolute; inset: -4px; border-radius: 9999px; border: 1px solid currentColor; animation: pulse-ring 2s ease-out infinite; }
 @keyframes pulse-ring { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.6); opacity: 0; } }
+
+/* Reveal on scroll (<Reveal/>). */
+.reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.reveal.in { opacity: 1; transform: none; }
+
+/* Flames flicker (<Flame/>). */
+.flame { transform-origin: 50% 90%; animation: flicker 1.6s ease-in-out infinite; filter: drop-shadow(0 0 calc(2px + var(--heat, 0.5) * 8px) rgb(var(--accent-rgb) / 0.8)); }
+.flame .flame-inner { transform-origin: 50% 90%; animation: flicker 0.9s ease-in-out infinite reverse; }
+@keyframes flicker { 0%, 100% { transform: scale(1, 1) rotate(0); } 25% { transform: scale(0.96, 1.05) rotate(-2deg); } 50% { transform: scale(1.03, 0.97) rotate(1deg); } 75% { transform: scale(0.98, 1.03) rotate(2deg); } }
+
+/* Timelines: a live "now" marker and items that slide in. */
+.now-line { box-shadow: 0 0 12px rgb(var(--accent-hi-rgb)); }
+.now-dot { animation: pulse-ring 2s ease-out infinite; }
+.slide-in { animation: slide-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-14px); } }
+.month-swap { animation: month-swap 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes month-swap { from { opacity: 0; transform: translateY(8px) scale(0.995); filter: blur(3px); } }
+
+/* Status lamps. */
+.lamp { width: 8px; height: 8px; border-radius: 9999px; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.lamp.blink { animation: blink 1.4s steps(2, end) infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
 
 /* ---------------------------------------------------------------------------------------------
    Game Mode (pull the cord). The same app, re-lit: brighter red ambience, scanlines, HUD frames
@@ -338,6 +361,7 @@ main h1 {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .backdrop .orb, .backdrop .noise, .backdrop .scan { animation: none; }
+  .reveal { opacity: 1; transform: none; }
   .backdrop .scan { display: none; }
 }
 

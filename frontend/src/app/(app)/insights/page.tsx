@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Reveal, Scramble } from "@/components/experience/viz";
 import { MiniBars } from "@/components/insights/mini-bars";
 import { type GoalForecast, type Insights, type MetricKey, insightsApi, metricColor } from "@/lib/insights";
 
@@ -24,6 +25,46 @@ const statusStyle: Record<GoalForecast["status"], { label: string; icon: string;
   not_started: { label: "Not started", icon: "○", tone: "text-zinc-500" },
   no_deadline: { label: "No deadline", icon: "–", tone: "text-zinc-500" },
 };
+
+const fullWeekdays = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+
+type Intel = { tag: string; tone: string; text: string; signal?: number };
+
+// The briefing: the most telling things in the data, one sentence each.
+function briefing(data: Insights, fmt: Record<MetricKey, (v: number) => string>): Intel[] {
+  const out: Intel[] = [];
+  const strongest = [...data.correlations].sort((a, b) => Math.abs(b.r) - Math.abs(a.r))[0];
+  if (strongest) out.push({ tag: "Strongest signal", tone: "#ff4d4d", text: strongest.summary, signal: Math.abs(strongest.r) });
+  const threat = data.goals.find((g) => g.status === "behind") ?? data.goals.find((g) => g.status === "at_risk");
+  if (threat) out.push({ tag: "Objective at risk", tone: "#fbbf24", text: `${threat.title}: ${threat.summary}` });
+  for (const s of data.series) {
+    if (out.length >= 5) break;
+    if (s.key === "spending" || !s.mean) continue;
+    const w = data.weekdays[s.key];
+    const best = w.reduce<number>((bi, v, i) => ((v ?? -1) > (w[bi] ?? -1) ? i : bi), 0);
+    if (!w[best]) continue;
+    out.push({ tag: "Pattern", tone: "#ff8a5c", text: `${labels[s.key]} peak on ${fullWeekdays[best]}: ${fmt[s.key](w[best]!)} on average.` });
+  }
+  const spend = data.weekdays.spending;
+  const heavy = spend.reduce<number>((bi, v, i) => ((v ?? -1) > (spend[bi] ?? -1) ? i : bi), 0);
+  if (spend[heavy]) out.push({ tag: "Treasury", tone: "#eab308", text: `You spend the most on ${fullWeekdays[heavy]}: ${fmt.spending(spend[heavy]!)} a day on average.` });
+  const onTrack = data.goals.filter((g) => g.status === "on_track" || g.status === "done").length;
+  if (data.goals.length) out.push({ tag: "Objectives", tone: "#4ade80", text: `${onTrack} of ${data.goals.length} goals are on track or done.` });
+  out.push({ tag: "Activity", tone: "rgb(var(--accent-hi-rgb))", text: `Active on ${data.active_days} of the last ${data.days.length} days.` });
+  return out.slice(0, 6);
+}
+
+/** Five bars, like a phone's signal meter: how strong a correlation is. */
+function Signal({ r }: { r: number }) {
+  const lit = Math.round(Math.min(1, Math.abs(r)) * 5);
+  return (
+    <span className="flex items-end gap-[2px]" aria-label={`Signal strength ${lit} of 5`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className="w-[3px]" style={{ height: 3 + i * 2.5, background: i <= lit ? "rgb(var(--accent-hi-rgb))" : "rgb(255 255 255 / 0.1)", boxShadow: i <= lit ? "0 0 6px rgb(var(--accent-rgb))" : "none" }} />
+      ))}
+    </span>
+  );
+}
 
 export default function InsightsPage() {
   const [days, setDays] = useState(90);
@@ -84,6 +125,28 @@ export default function InsightsPage() {
             </p>
           )}
 
+          <section aria-labelledby="briefing">
+            <h2 id="briefing" className="hud-label text-zinc-400">
+              Intel briefing · last {data.days.length} days
+            </h2>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {briefing(data, fmt).map((b, i) => (
+                <Reveal as="li" key={b.tag + i} delay={i * 90} className="border border-white/[0.07] bg-black/25 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="hud-label flex items-center gap-1.5" style={{ color: b.tone }}>
+                      <span className="lamp" style={{ width: 6, height: 6 }} />
+                      {b.tag}
+                    </span>
+                    {b.signal !== undefined && <Signal r={b.signal} />}
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-zinc-200">
+                    <Scramble text={b.text} ms={700 + b.text.length * 6} />
+                  </p>
+                </Reveal>
+              ))}
+            </ul>
+          </section>
+
           <section aria-labelledby="connections">
             <h2 id="connections" className="text-lg font-semibold tracking-tight">
               Connections
@@ -99,6 +162,7 @@ export default function InsightsPage() {
                 return (
                   <div key={a + b} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
                     <div className="flex items-center gap-2 text-xs text-zinc-500">
+                      <Signal r={c.r} />
                       <span className="shrink-0 whitespace-nowrap rounded-full border border-zinc-200 px-2 py-0.5 dark:border-zinc-700">
                         {c.strength} · r = {c.r.toFixed(2)}
                       </span>
@@ -116,7 +180,7 @@ export default function InsightsPage() {
                           <span className="w-32 shrink-0 truncate text-zinc-500">{row.label}</span>
                           <div className="h-2.5 flex-1 rounded-r-[4px] bg-[var(--viz-empty)]">
                             <div
-                              className="h-full rounded-r-[4px]"
+                              className="xp-fill h-full rounded-r-[4px]"
                               style={{ width: `${Math.max(2, (row.v / top) * 100)}%`, background: metricColor[b], opacity: row.on ? 1 : 0.4 }}
                             />
                           </div>

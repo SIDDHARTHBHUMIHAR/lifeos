@@ -6,6 +6,7 @@ import { BookmarksPanel } from "@/components/knowledge/bookmarks-panel";
 import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { LearningPanel } from "@/components/knowledge/learning-panel";
 import { NotesPanel } from "@/components/knowledge/notes-panel";
+import { VaultMap } from "@/components/knowledge/vault-map";
 import { type SearchHit, type SemanticStatus, documentURL, knowledgeApi } from "@/lib/knowledge";
 
 const tabs = [
@@ -13,6 +14,7 @@ const tabs = [
   { key: "bookmarks", label: "Bookmarks" },
   { key: "learning", label: "Learning" },
   { key: "documents", label: "Documents" },
+  { key: "map", label: "Map" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["key"];
@@ -107,6 +109,7 @@ function Knowledge() {
       {tab === "bookmarks" && <BookmarksPanel />}
       {tab === "learning" && <LearningPanel />}
       {tab === "documents" && <DocumentsPanel />}
+      {tab === "map" && <VaultMap />}
     </div>
   );
 }

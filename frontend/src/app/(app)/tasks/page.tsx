@@ -4,9 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { TaskEditor } from "@/components/tasks/task-editor";
-import { TaskRow } from "@/components/tasks/task-row";
+import { TaskRow, priorityBar } from "@/components/tasks/task-row";
 import { useAuth } from "@/lib/auth";
-import { type Category, type Project, type Status, type Task, taskApi, todayIn } from "@/lib/tasks";
+import { type Category, type Project, type Status, type Task, priorities, taskApi, todayIn } from "@/lib/tasks";
 
 export default function TasksPage() {
   return (
@@ -30,6 +30,7 @@ function Tasks() {
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<Task | "new" | null>(null);
   const [quick, setQuick] = useState("");
+  const [prio, setPrio] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayIn(user?.profile?.timezone);
 
@@ -91,7 +92,13 @@ function Tasks() {
     load();
   }
 
-  const groups = useMemo(() => groupByDue(tasks, today), [tasks, today]);
+  const shown = useMemo(() => (prio === null ? tasks : tasks.filter((t) => t.priority === prio)), [tasks, prio]);
+  const groups = useMemo(() => groupByDue(shown, today), [shown, today]);
+  // The threat board: open work by priority, most urgent first.
+  const threat = useMemo(() => {
+    const open = tasks.filter((t) => t.status !== "done");
+    return [4, 3, 2, 1, 0].map((p) => ({ p, n: open.filter((t) => t.priority === p).length }));
+  }, [tasks]);
   const activeProject = projectFilter && projectFilter !== "none" ? projectMap.get(projectFilter) : undefined;
 
   return (
@@ -149,12 +156,36 @@ function Tasks() {
         )}
       </div>
 
+      {view === "list" && tasks.some((t) => t.status !== "done") && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by priority">
+          <span className="hud-label mr-1 text-zinc-600">Threat board</span>
+          {threat.map(({ p, n }) => (
+            <button
+              key={p}
+              onClick={() => setPrio(prio === p ? null : p)}
+              aria-pressed={prio === p}
+              disabled={n === 0 && prio !== p}
+              className={`flex items-center gap-2 border px-2.5 py-1 text-xs transition-colors disabled:opacity-30 ${prio === p ? "border-white/40 bg-white/[0.06] text-white" : "border-white/[0.08] text-zinc-400 hover:border-white/20"}`}
+            >
+              <span className="h-2 w-2" style={{ background: priorityBar[p] === "transparent" ? "#3d2c2d" : priorityBar[p], boxShadow: p >= 3 ? `0 0 8px ${priorityBar[p]}` : "none" }} />
+              {priorities[p]}
+              <span className="font-display font-semibold tabular-nums text-zinc-100">{n}</span>
+            </button>
+          ))}
+          {prio !== null && (
+            <button onClick={() => setPrio(null)} className="hud-label text-zinc-500 hover:text-white">
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {view === "board" ? (
         <TaskBoard tasks={tasks} projects={projectMap} categories={categoryMap} today={today} onMove={move} onToggle={toggle} onOpen={setEditing} />
-      ) : tasks.length === 0 ? (
-        <p className="text-sm text-zinc-500">No tasks here. Add one above.</p>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-zinc-500">{prio !== null ? `No ${priorities[prio].toLowerCase()}-priority tasks here.` : "No tasks here. Add one above."}</p>
       ) : (
         <div className="flex flex-col gap-6">
           {groups.map((g) =>
@@ -164,8 +195,8 @@ function Tasks() {
                   {g.label} <span className="font-normal text-zinc-500">{g.tasks.length}</span>
                 </h2>
                 <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-900">
-                  {g.tasks.map((t) => (
-                    <li key={t.id} className="py-2">
+                  {g.tasks.map((t, i) => (
+                    <li key={t.id} className="slide-in py-2 pl-3" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
                       <TaskRow
                         task={t}
                         project={t.project_id ? projectMap.get(t.project_id) : undefined}

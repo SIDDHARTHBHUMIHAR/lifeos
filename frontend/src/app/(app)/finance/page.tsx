@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FinanceNav } from "@/components/finance/finance-nav";
 import { MonthlyChart } from "@/components/finance/monthly-chart";
+import { CountUp } from "@/components/experience/count-up";
+import { Donut, Reveal } from "@/components/experience/viz";
 import { ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
@@ -79,10 +81,14 @@ export default function FinancePage() {
       {summary && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Tile label="Income" value={formatMoney(summary.income_minor, cur)} />
-            <Tile label="Expenses" value={formatMoney(summary.expense_minor, cur)} />
-            <Tile label="Net" value={formatMoney(summary.net_minor, cur, { sign: true })} tone={summary.net_minor < 0 ? "bad" : undefined} />
-            <Tile label="Savings rate" value={summary.savings_rate === null ? "—" : `${Math.round(summary.savings_rate * 100)}%`} />
+            <Tile label="Income" value={<CountUp value={summary.income_minor} format={(n) => formatMoney(Math.round(n), cur)} />} />
+            <Tile label="Expenses" value={<CountUp value={summary.expense_minor} format={(n) => formatMoney(Math.round(n), cur)} />} />
+            <Tile
+              label="Net"
+              value={<CountUp value={summary.net_minor} format={(n) => formatMoney(Math.round(n), cur, { sign: true })} />}
+              tone={summary.net_minor < 0 ? "bad" : undefined}
+            />
+            <Tile label="Savings rate" value={summary.savings_rate === null ? "—" : <CountUp value={summary.savings_rate * 100} format={(n) => `${Math.round(n)}%`} />} />
           </div>
 
           <div className="grid gap-8 lg:grid-cols-2">
@@ -95,26 +101,27 @@ export default function FinancePage() {
             <section>
               <h2 className="text-sm font-medium">Spending by category</h2>
               {summary.expense_by_category.length === 0 && <p className="mt-2 text-sm text-zinc-500">No expenses this month.</p>}
-              <ul className="mt-3 flex flex-col gap-2">
-                {summary.expense_by_category.map((c) => (
-                  <li key={c.category_id ?? "none"} className="text-sm">
-                    <div className="flex justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorVar(c.color) }} />
-                        <span className="truncate">{c.name}</span>
-                      </span>
-                      <span className="shrink-0 tabular-nums text-zinc-500">
-                        {formatMoney(c.total_minor, cur)} · {Math.round((c.total_minor / summary.expense_minor) * 100)}%
-                      </span>
-                    </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                      <div className="h-full rounded-full" style={{ width: `${(c.total_minor / summary.expense_by_category[0].total_minor) * 100}%`, background: "var(--viz-series-2)" }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {summary.expense_by_category.length > 0 && (
+                <div className="mt-3">
+                  <Donut
+                    key={month}
+                    total="Spent"
+                    format={(n) => formatMoney(n, cur)}
+                    segments={summary.expense_by_category.map((c) => ({ key: c.category_id ?? "none", label: c.name, value: c.total_minor, color: colorVar(c.color) }))}
+                  />
+                </div>
+              )}
             </section>
           </div>
+
+          {summary.daily_expenses.length > 0 && (
+            <Reveal>
+              <section>
+                <h2 className="text-sm font-medium">Daily spending</h2>
+                <DailySpend days={summary.daily_expenses} currency={cur} />
+              </section>
+            </Reveal>
+          )}
 
           <Budgets summary={summary} categories={categories} currency={cur} onChange={load} />
         </>
@@ -164,7 +171,61 @@ export default function FinancePage() {
 
 const navBtn = "rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
 
-function Tile({ label, value, tone }: { label: string; value: string; tone?: "bad" }) {
+/** One bar per day this month; hover or focus a bar for the amount, the dashed line is the daily average. */
+function DailySpend({ days, currency }: { days: { day: string; expense_minor: number }[]; currency: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(1, ...days.map((d) => d.expense_minor));
+  const spent = days.filter((d) => d.expense_minor > 0);
+  const avg = spent.length ? spent.reduce((s, d) => s + d.expense_minor, 0) / days.length : 0;
+  const peak = days.reduce((bi, d, i) => (d.expense_minor > days[bi].expense_minor ? i : bi), 0);
+  const cur = hover === null ? null : days[hover];
+  return (
+    <div className="mt-3">
+      <p className="min-h-5 text-xs text-zinc-400">
+        {cur ? (
+          <>
+            <span className="text-zinc-100">{new Date(cur.day + "T00:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</span> ·{" "}
+            {formatMoney(cur.expense_minor, currency)}
+          </>
+        ) : (
+          <>
+            Daily average {formatMoney(Math.round(avg), currency)} · biggest day {formatMoney(days[peak].expense_minor, currency)} on the {Number(days[peak].day.slice(8))}
+          </>
+        )}
+      </p>
+      <div className="relative mt-2 flex h-32 items-end gap-[2px]" onMouseLeave={() => setHover(null)}>
+        <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/25" style={{ bottom: `${(avg / max) * 100}%` }} aria-hidden />
+        {days.map((d, i) => (
+          <button
+            key={d.day}
+            type="button"
+            onMouseEnter={() => setHover(i)}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(null)}
+            aria-label={`${d.day}: ${formatMoney(d.expense_minor, currency)}`}
+            className="group relative flex h-full flex-1 items-end"
+          >
+            <span
+              className="xp-fill block w-full origin-bottom rounded-t-[3px] transition-colors"
+              style={{
+                height: `${d.expense_minor ? Math.max(3, (d.expense_minor / max) * 100) : 1}%`,
+                background: hover === i || i === peak ? "rgb(var(--accent-hi-rgb))" : d.expense_minor > avg ? "rgb(var(--accent-rgb) / 0.75)" : "rgb(var(--accent-rgb) / 0.4)",
+                animationName: "grow-up",
+                animationDelay: `${i * 15}ms`,
+              }}
+            />
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-zinc-600" aria-hidden>
+        <span>{Number(days[0].day.slice(8))}</span>
+        <span>{Number(days[days.length - 1].day.slice(8))}</span>
+      </div>
+    </div>
+  );
+}
+
+function Tile({ label, value, tone }: { label: string; value: React.ReactNode; tone?: "bad" }) {
   return (
     <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
       <div className="text-xs text-zinc-500">{label}</div>
