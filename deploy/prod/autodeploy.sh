@@ -33,7 +33,7 @@ flock -n 9 || exit 0 # a run is already in progress
 
 token=$(cat "$here/.deploy-token")
 registry=$(grep -E '^REGISTRY=' .env | cut -d= -f2- || true)
-registry=${registry:-ghcr.io/siddharthbhumihar}
+registry=${registry:-ghcr.io/sp3640}
 P=(docker compose --env-file .env -f compose.yml)
 mkdir -p .staging
 

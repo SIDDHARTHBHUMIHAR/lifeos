@@ -2,7 +2,7 @@
 
 **My personal operating system:** tasks, calendar, habits, fitness, finance, knowledge and an AI assistant in one app. It's self-hosted on my own PC, reachable only from my devices over Tailscale, and costs nothing to run.
 
-**[See the showcase and the demo video →](https://siddharthbhumihar.github.io/lifeos/)**
+**[See the showcase and the demo video →](https://sp3640.github.io/lifeos/)**
 
 ![The Command Center dashboard](site/media/dashboard.jpg)
 

@@ -82,7 +82,7 @@ services:
     logging: *logging
 
   migrate:
-    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-api:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-ghcr.io/sp3640}/lifeos-api:${IMAGE_TAG:-local}
     build: ../../backend
     entrypoint: ["/usr/local/bin/migrate", "up"]
     environment: *backend-env
@@ -91,7 +91,7 @@ services:
     logging: *logging
 
   api:
-    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-api:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-ghcr.io/sp3640}/lifeos-api:${IMAGE_TAG:-local}
     build: ../../backend
     restart: unless-stopped
     environment: *backend-env
@@ -104,7 +104,7 @@ services:
     logging: *logging
 
   worker:
-    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-api:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-ghcr.io/sp3640}/lifeos-api:${IMAGE_TAG:-local}
     build: ../../backend
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/worker"]
@@ -130,7 +130,7 @@ services:
     logging: *logging
 
   web:
-    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-web:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-ghcr.io/sp3640}/lifeos-web:${IMAGE_TAG:-local}
     build:
       context: ../../frontend
       args:
@@ -159,7 +159,7 @@ services:
   # Encrypted nightly backups to ./backups and a weekly restore test (backup/backup.sh,
   # backup/restore-test.sh); restore with restore.sh.
   backup:
-    image: ${REGISTRY:-ghcr.io/siddharthbhumihar}/lifeos-backup:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-ghcr.io/sp3640}/lifeos-backup:${IMAGE_TAG:-local}
     build: ./backup
     restart: unless-stopped
     environment:

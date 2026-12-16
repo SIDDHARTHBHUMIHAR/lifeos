@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-REPO=${LIFEOS_REPO:-SIDDHARTHBHUMIHAR/lifeos}
-DEFAULT_REGISTRY=${LIFEOS_REGISTRY:-ghcr.io/siddharthbhumihar}
+REPO=${LIFEOS_REPO:-sp3640/lifeos}
+DEFAULT_REGISTRY=${LIFEOS_REGISTRY:-ghcr.io/sp3640}
 # No -f: Compose then reads COMPOSE_FILE from ./.env (public installs add compose.public.yml).
 compose() { docker compose "$@"; }
 say() { printf '%s\n' "$*"; }
