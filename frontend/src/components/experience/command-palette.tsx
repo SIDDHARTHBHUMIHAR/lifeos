@@ -206,6 +206,8 @@ export function CommandPalette() {
               <dd className="text-zinc-400">Command palette</dd>
               <dt className="hud-label pt-1 text-zinc-300">?</dt>
               <dd className="text-zinc-400">This list</dd>
+              <dt className="hud-label pt-1 text-zinc-300">z</dt>
+              <dd className="text-zinc-400">Zone wheel</dd>
               {Object.entries(JUMPS).map(([k, z]) => (
                 <div key={k} className="contents">
                   <dt className="hud-label pt-1 text-zinc-300">g {k}</dt>

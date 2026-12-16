@@ -22,6 +22,10 @@
   --accent-glow: rgb(var(--accent-rgb) / 0.38);
   --accent-gradient: linear-gradient(135deg, rgb(var(--accent-deep-rgb)), rgb(var(--accent-rgb)) 55%, rgb(var(--accent-hi-rgb)));
 
+  /* Spring easing: a quick overshoot and settle (CSS linear() approximation of a damped spring). */
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* The current zone's tint (set on <main> per page); defaults to the brand accent. */
   --zone-rgb: var(--accent-rgb);
 
@@ -78,7 +82,7 @@
   --color-zinc-900: #160d0e;
   --color-zinc-950: #0c0607;
 
-  --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   --animate-fade: fade 0.4s ease both;
   @keyframes rise {
     from { opacity: 0; transform: translateY(12px) scale(0.99); filter: blur(4px); }
@@ -89,6 +93,8 @@
     to { opacity: 1; }
   }
 }
+
+html { scroll-behavior: smooth; }
 
 body {
   background: var(--background);
@@ -211,7 +217,7 @@ main h1 {
 
 /* Page entrance: the page fades up, then its sections arrive one after another. */
 .page-enter { animation: var(--animate-rise); }
-.page-enter > * > * { animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.page-enter > * > * { animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .page-enter > * > *:nth-child(1) { animation-delay: 40ms; }
 .page-enter > * > *:nth-child(2) { animation-delay: 90ms; }
 .page-enter > * > *:nth-child(3) { animation-delay: 140ms; }
@@ -278,9 +284,9 @@ main h1 {
 .zone-banner .zone-rule { background: linear-gradient(90deg, rgb(var(--zone-rgb) / 0.6), transparent); }
 
 /* Zone tiles on the Command Center. */
-.zone-tile { --tile-rgb: var(--accent-rgb); position: relative; isolation: isolate; overflow: hidden; border-radius: 8px; border: 1px solid rgb(var(--tile-rgb) / 0.16); background: linear-gradient(160deg, rgb(var(--tile-rgb) / 0.10), rgb(12 5 7 / 0.85) 55%); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease; }
+.zone-tile { --tile-rgb: var(--accent-rgb); --lift: 0px; position: relative; isolation: isolate; overflow: hidden; border-radius: 8px; border: 1px solid rgb(var(--tile-rgb) / 0.16); background: linear-gradient(160deg, rgb(var(--tile-rgb) / 0.10), rgb(12 5 7 / 0.85) 55%); transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift)); transition: transform 0.6s var(--spring), border-color 0.3s ease, box-shadow 0.3s ease; }
 .zone-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 120%), rgb(var(--tile-rgb) / 0.22), transparent 60%); opacity: 0; transition: opacity 0.3s ease; }
-.zone-tile:hover, .zone-tile:focus-visible { transform: translateY(-3px); border-color: rgb(var(--tile-rgb) / 0.5); box-shadow: 0 20px 40px -24px rgb(var(--tile-rgb) / 0.7); }
+.zone-tile:hover, .zone-tile:focus-visible { --lift: -3px; transition: transform 0.15s ease-out, border-color 0.3s ease, box-shadow 0.3s ease; border-color: rgb(var(--tile-rgb) / 0.5); box-shadow: 0 20px 40px -24px rgb(var(--tile-rgb) / 0.7); }
 .zone-tile:hover::before, .zone-tile:focus-visible::before { opacity: 1; }
 .zone-tile .zone-icon { color: rgb(var(--tile-rgb)); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
 .zone-tile:hover .zone-icon { transform: scale(1.15) rotate(-6deg); }
@@ -317,6 +323,46 @@ main h1 {
 .lamp { width: 8px; height: 8px; border-radius: 9999px; background: currentColor; box-shadow: 0 0 10px currentColor; }
 .lamp.blink { animation: blink 1.4s steps(2, end) infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
+
+/* ---------------------------------------------------------------------------------------------
+   Motion system (see <MotionLayer/>).
+   --------------------------------------------------------------------------------------------- */
+
+/* Magnetic buttons: they lean towards the pointer and spring back. */
+.mag.mag { transition: translate 0.55s var(--spring), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease; }
+
+/* Parallax: the ambient light drifts against the pointer and with the scroll, each layer at its own depth. */
+.backdrop .orb-1 { translate: calc(var(--px, 0) * -38px) calc(var(--py, 0) * -26px + var(--sy, 0) * -0.10px); }
+.backdrop .orb-2 { translate: calc(var(--px, 0) * 30px) calc(var(--py, 0) * 22px + var(--sy, 0) * -0.22px); }
+.backdrop .orb-3 { translate: calc(var(--px, 0) * -16px) calc(var(--py, 0) * 14px + var(--sy, 0) * -0.05px); }
+.backdrop .grid { translate: calc(var(--px, 0) * -6px) calc(var(--py, 0) * -4px + var(--sy, 0) * -0.03px); }
+
+/* Scroll progress and the light that sweeps across on a zone change. */
+.scroll-progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 70; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, rgb(var(--accent-deep-rgb)), rgb(var(--accent-hi-rgb))); box-shadow: 0 0 10px rgb(var(--accent-rgb)); pointer-events: none; }
+.route-sweep { position: fixed; top: 0; left: 0; height: 2px; width: 40vw; z-index: 71; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(var(--zone-rgb, var(--accent-hi-rgb))), transparent); box-shadow: 0 0 16px rgb(var(--accent-hi-rgb)); animation: sweep 0.7s var(--ease-out) both; }
+@keyframes sweep { from { transform: translateX(-40vw); opacity: 1; } to { transform: translateX(100vw); opacity: 0.2; } }
+
+/* Scroll reveal: panels below the fold wait, then rise with a spring. */
+.sr-pending { opacity: 0; transform: translateY(26px) scale(0.985); }
+.sr-in { opacity: 1; transform: none; transition: opacity 0.6s ease, transform 0.9s var(--spring); }
+
+/* Game Mode reticle. */
+.reticle { position: fixed; left: 0; top: 0; width: 34px; height: 34px; z-index: 97; pointer-events: none; opacity: 0; border: 1px solid rgb(var(--accent-hi-rgb) / 0.7); border-radius: 9999px; transition: opacity 0.3s ease, border-color 0.2s ease, width 0.2s, height 0.2s; mix-blend-mode: screen; }
+.reticle::before, .reticle::after { content: ""; position: absolute; background: rgb(var(--accent-hi-rgb) / 0.8); }
+.reticle::before { left: 50%; top: -6px; bottom: -6px; width: 1px; transform: translateX(-50%); mask: linear-gradient(#000 0 7px, transparent 7px calc(100% - 7px), #000 calc(100% - 7px)); }
+.reticle::after { top: 50%; left: -6px; right: -6px; height: 1px; transform: translateY(-50%); mask: linear-gradient(90deg, #000 0 7px, transparent 7px calc(100% - 7px), #000 calc(100% - 7px)); }
+.reticle.hot { border-color: rgb(var(--accent-hi-rgb)); box-shadow: 0 0 14px rgb(var(--accent-rgb) / 0.7); }
+
+/* Sidebar: one indicator that glides between items. */
+.nav-glider { position: absolute; left: 4px; width: 3px; border-radius: 1px; pointer-events: none; transition: top 0.55s var(--spring), height 0.4s var(--spring), background-color 0.4s ease, box-shadow 0.4s ease, opacity 0.3s ease; }
+.sidebar-nav .nav-active::before { display: none; }
+
+/* The Zone Wheel. */
+.wheel-fab { color: #fff; background: radial-gradient(circle at 30% 30%, rgb(var(--accent-hi-rgb)), rgb(var(--accent-rgb)) 55%, rgb(var(--accent-deep-rgb))); box-shadow: 0 10px 30px -8px rgb(var(--accent-rgb) / 0.8), 0 0 0 1px rgb(255 255 255 / 0.12) inset; }
+.wheel-ring { border: 1px dashed rgb(var(--accent-rgb) / 0.25); box-shadow: 0 0 80px rgb(var(--accent-rgb) / 0.12) inset; animation: wheel-spin 60s linear infinite; }
+@keyframes wheel-spin { to { transform: rotate(360deg); } }
+.wheel-item { animation: wheel-out 0.6s var(--spring) both; }
+@keyframes wheel-out { from { translate: var(--dx) var(--dy); opacity: 0; scale: 0.3; } }
 
 /* ---------------------------------------------------------------------------------------------
    Game Mode (pull the cord). The same app, re-lit: brighter red ambience, scanlines, HUD frames
@@ -362,6 +408,8 @@ main h1 {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .backdrop .orb, .backdrop .noise, .backdrop .scan { animation: none; }
   .reveal { opacity: 1; transform: none; }
+  html { scroll-behavior: auto; }
+  .sr-pending { opacity: 1; transform: none; }
   .backdrop .scan { display: none; }
 }
 

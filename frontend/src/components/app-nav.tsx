@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SoundIcon } from "@/components/experience/layer";
 import { useExperience } from "@/lib/experience";
 import { type Zone, isActive, zones } from "@/lib/zones";
@@ -85,6 +85,32 @@ function NavLink({ zone, pathname, game }: { zone: Zone; pathname: string; game:
 export function Sidebar({ email, onLogout, bell }: { email: string; onLogout: () => void; bell: React.ReactNode }) {
   const pathname = usePathname();
   const { game, setGame, sound, setSound } = useExperience();
+  const nav = useRef<HTMLElement>(null);
+  const glider = useRef<HTMLSpanElement>(null);
+
+  // One indicator glides (with a spring) to whichever item is current.
+  useEffect(() => {
+    const n = nav.current;
+    const g = glider.current;
+    if (!n || !g) return;
+    const place = () => {
+      const a = n.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!a) {
+        g.style.opacity = "0";
+        return;
+      }
+      const rgb = a.style.getPropertyValue("--zone-rgb");
+      g.style.opacity = "1";
+      g.style.top = `${a.offsetTop + a.offsetHeight * 0.22}px`;
+      g.style.height = `${a.offsetHeight * 0.56}px`;
+      g.style.background = `rgb(${rgb})`;
+      g.style.boxShadow = `0 0 12px rgb(${rgb})`;
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(n);
+    return () => ro.disconnect();
+  }, [pathname]);
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[rgb(255_70_80/0.08)] bg-[#0a0405]/75 backdrop-blur-xl lg:flex">
       <div className="flex h-16 items-center justify-between px-5">
@@ -93,7 +119,8 @@ export function Sidebar({ email, onLogout, bell }: { email: string; onLogout: ()
         </Link>
         {bell}
       </div>
-      <nav className="flex-1 overflow-y-auto px-4 pb-4" aria-label="Main">
+      <nav ref={nav} className="sidebar-nav relative flex-1 overflow-y-auto px-4 pb-4" aria-label="Main">
+        <span ref={glider} className="nav-glider" style={{ opacity: 0 }} aria-hidden />
         {groups.map((g) => (
           <div key={g.title} className="mt-3 first:mt-0">
             <p className="hud-label px-3 pb-1.5 text-zinc-600">{g.title}</p>

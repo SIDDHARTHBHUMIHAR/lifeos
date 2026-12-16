@@ -72,7 +72,7 @@ export function ExperienceLayer() {
       <canvas ref={fx} className="pointer-events-none fixed inset-0 z-[80] h-full w-full" aria-hidden />
 
       {game && (
-        <div className="toast-in fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-[57%] z-[57] -translate-x-1/2 lg:top-auto lg:right-14 lg:bottom-6 lg:left-auto lg:translate-x-0">
+        <div className="toast-in fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-[57%] z-[57] -translate-x-1/2 lg:top-auto lg:right-24 lg:bottom-7 lg:left-auto lg:translate-x-0">
           <div className="flex items-center gap-2.5 border border-[rgb(var(--accent-rgb)/0.45)] bg-black/80 px-2.5 py-1.5 lg:gap-3 lg:px-3 text-[rgb(var(--accent-hi-rgb))] shadow-[0_0_30px_-6px_rgb(var(--accent-rgb)/0.7)] backdrop-blur">
             <span className="pulse-ring h-2 w-2 rounded-full bg-[rgb(var(--accent-hi-rgb))]" />
             <span className="hud-label font-semibold">Game mode</span>

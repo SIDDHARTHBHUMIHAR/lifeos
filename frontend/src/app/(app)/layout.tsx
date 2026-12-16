@@ -9,7 +9,9 @@ import { OfflineBanner } from "@/components/offline-banner";
 import { OutboxSync } from "@/components/outbox-sync";
 import { CommandPalette } from "@/components/experience/command-palette";
 import { ExperienceLayer } from "@/components/experience/layer";
+import { MotionLayer } from "@/components/experience/motion";
 import { Rope } from "@/components/experience/rope";
+import { ZoneWheel } from "@/components/experience/zone-wheel";
 import { ZoneBanner, useZone } from "@/components/experience/zone-banner";
 import { useAuth } from "@/lib/auth";
 
@@ -78,6 +80,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Rope />
       <ExperienceLayer />
       <CommandPalette />
+      <ZoneWheel />
+      <MotionLayer />
     </div>
   );
 }
