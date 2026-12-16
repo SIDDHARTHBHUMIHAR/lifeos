@@ -3,25 +3,36 @@
 /* LifeOS is always dark: `dark:` utilities always apply (the <html> element has class "dark"). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ---------------------------------------------------------------------------------------------
+   Design system: "dark adventure". Black with a burgundy undertone, crimson light, warm white
+   text. Accents are RGB triplets so every glow can be tinted per theme and per zone.
+   --------------------------------------------------------------------------------------------- */
 :root {
   color-scheme: dark;
-  --background: #050508;
-  --foreground: #ececf3;
+  --background: #060203;
+  --foreground: #f3ebe7;
 
-  /* Brand accent: violet → indigo → cyan. */
-  --accent-1: #8b5cf6;
-  --accent-2: #6366f1;
-  --accent-3: #22d3ee;
-  --accent-glow: rgb(139 92 246 / 0.35);
-  --accent-gradient: linear-gradient(135deg, var(--accent-1), var(--accent-2) 55%, var(--accent-3));
+  /* Brand accent (themes below swap these). */
+  --accent-rgb: 220 31 58; /* crimson */
+  --accent-hi-rgb: 255 77 77; /* scarlet: highlights, glows */
+  --accent-deep-rgb: 122 12 28; /* deep red: shadows, gradients */
+  --accent-1: rgb(var(--accent-rgb));
+  --accent-2: rgb(var(--accent-deep-rgb));
+  --accent-3: rgb(var(--accent-hi-rgb));
+  --accent-glow: rgb(var(--accent-rgb) / 0.38);
+  --accent-gradient: linear-gradient(135deg, rgb(var(--accent-deep-rgb)), rgb(var(--accent-rgb)) 55%, rgb(var(--accent-hi-rgb)));
 
-  /* Glass surfaces. */
-  --surface: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015));
-  --surface-border: rgb(255 255 255 / 0.08);
-  --surface-border-hover: rgb(167 139 250 / 0.35);
+  /* The current zone's tint (set on <main> per page); defaults to the brand accent. */
+  --zone-rgb: var(--accent-rgb);
+
+  /* Panels: solid, low-gloss, faintly lit from above. */
+  --surface: linear-gradient(180deg, rgb(48 14 19 / 0.42), rgb(14 6 8 / 0.72));
+  --surface-border: rgb(255 70 80 / 0.10);
+  --surface-border-hover: rgb(var(--zone-rgb) / 0.45);
+  --hud: rgb(var(--zone-rgb) / 0.85);
 
   /* Data viz: dark steps chosen for the dark surface (validated, dataviz skill). */
-  --viz-empty: #1c1c26;
+  --viz-empty: #1f1416;
   --viz-seq-1: #184f95;
   --viz-seq-2: #2a78d6;
   --viz-seq-3: #6da7ec;
@@ -40,26 +51,32 @@
   --cat-red: #e66767;
 }
 
+/* Unlockable themes (see Character → Themes). */
+:root[data-theme="ember"] { --accent-rgb: 234 88 12; --accent-hi-rgb: 255 170 60; --accent-deep-rgb: 124 32 8; }
+:root[data-theme="bloodmoon"] { --accent-rgb: 214 36 110; --accent-hi-rgb: 255 111 161; --accent-deep-rgb: 92 10 46; }
+:root[data-theme="obsidian"] { --accent-rgb: 200 200 210; --accent-hi-rgb: 255 72 72; --accent-deep-rgb: 60 60 70; }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-chakra);
 }
 
-/* A cool, slightly violet neutral instead of flat grey: every zinc-* utility picks it up. */
+/* A warm neutral with a red undertone instead of flat grey: every zinc-* utility picks it up. */
 @theme {
-  --color-zinc-50: #f6f6fa;
-  --color-zinc-100: #ececf3;
-  --color-zinc-200: #d9d9e4;
-  --color-zinc-300: #b9b9ca;
-  --color-zinc-400: #9696ab;
-  --color-zinc-500: #727289;
-  --color-zinc-600: #52526a;
-  --color-zinc-700: #34344a;
-  --color-zinc-800: #1f1f2e;
-  --color-zinc-900: #12121c;
-  --color-zinc-950: #0a0a12;
+  --color-zinc-50: #fbf7f5;
+  --color-zinc-100: #f3ebe7;
+  --color-zinc-200: #e0d4cf;
+  --color-zinc-300: #c2b1ab;
+  --color-zinc-400: #9e8a85;
+  --color-zinc-500: #7a6561;
+  --color-zinc-600: #5a4745;
+  --color-zinc-700: #3d2c2d;
+  --color-zinc-800: #26191a;
+  --color-zinc-900: #160d0e;
+  --color-zinc-950: #0c0607;
 
   --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade: fade 0.4s ease both;
@@ -79,51 +96,80 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-::selection { background: rgb(139 92 246 / 0.45); color: #fff; }
+::selection { background: rgb(var(--accent-rgb) / 0.45); color: #fff; }
 
 /* Thin, quiet scrollbars. */
-* { scrollbar-width: thin; scrollbar-color: #2a2a3c transparent; }
+* { scrollbar-width: thin; scrollbar-color: #3a2224 transparent; }
+
+/* HUD type: small uppercase monospace labels used across the interface. */
+.hud-label { font-family: var(--font-mono), ui-monospace, monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+.font-display { font-family: var(--font-chakra), var(--font-sans), sans-serif; }
 
 /* ---------------------------------------------------------------------------------------------
    Theme layer. Unlayered rules win over Tailwind's utilities, so these restyle the existing
    markup everywhere without touching each page.
    --------------------------------------------------------------------------------------------- */
 
-/* Cards: glass, a cursor spotlight (--mx/--my set by <Spotlight/>) and a gentle lift. */
+/* Panels: tighter corners, a dark-red edge, a pointer spotlight (--mx/--my from <Spotlight/>)
+   and HUD corner brackets that light up on hover (always on in Game Mode). */
 main .rounded-xl.border,
 main .rounded-2xl.border {
-  position: relative;
-  background-image: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgb(139 92 246 / 0.10), transparent 45%), var(--surface);
+  border-radius: 8px;
+  background-image: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgb(var(--zone-rgb) / 0.11), transparent 45%), var(--surface);
   border-color: var(--surface-border);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 10px 30px -18px rgb(0 0 0 / 0.8);
-  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 1px 0 rgb(255 220 210 / 0.035) inset, 0 12px 32px -20px rgb(0 0 0 / 0.9);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
+main .rounded-xl.border:not(.absolute):not(.fixed):not(.sticky),
+main .rounded-2xl.border:not(.absolute):not(.fixed):not(.sticky) { position: relative; }
 main .rounded-xl.border:hover,
 main .rounded-2xl.border:hover {
   border-color: var(--surface-border-hover);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 18px 40px -20px rgb(139 92 246 / 0.35);
+  box-shadow: 0 1px 0 rgb(255 220 210 / 0.05) inset, 0 18px 44px -22px rgb(var(--zone-rgb) / 0.45);
 }
+main .rounded-xl.border::after,
+main .rounded-2xl.border::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(var(--hud), var(--hud)) top left / 12px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) top left / 1px 12px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) top right / 12px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) top right / 1px 12px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) bottom left / 12px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) bottom left / 1px 12px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) bottom right / 12px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) bottom right / 1px 12px no-repeat;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+main .rounded-xl.border:hover::after,
+main .rounded-2xl.border:hover::after { opacity: 1; }
+main .rounded-lg { border-radius: 6px; }
 /* Popovers and dialogs stay solid so text over them is readable. */
 main .rounded-xl.border.shadow-lg,
 dialog.rounded-xl {
-  background: rgb(14 14 22 / 0.92) !important;
+  background: rgb(18 8 10 / 0.95) !important;
   backdrop-filter: blur(16px);
   border-color: var(--surface-border) !important;
 }
-dialog::backdrop { background: rgb(3 3 8 / 0.7); backdrop-filter: blur(4px); }
+dialog::backdrop { background: rgb(6 2 3 / 0.75); backdrop-filter: blur(4px); }
 
 /* Primary actions and selected states (the light-on-dark pattern) become the accent gradient. */
 .dark\:bg-zinc-100 {
   background-image: var(--accent-gradient);
-  background-color: var(--accent-2);
+  background-color: var(--accent-1);
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 6px 20px -8px var(--accent-glow);
+  box-shadow: 0 6px 22px -8px var(--accent-glow), 0 1px 0 rgb(255 255 255 / 0.18) inset;
 }
 button.dark\:bg-zinc-100,
 a.dark\:bg-zinc-100 { transition: filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
 button.dark\:bg-zinc-100:hover:not(:disabled),
-a.dark\:bg-zinc-100:hover { filter: brightness(1.12); box-shadow: 0 8px 28px -8px rgb(139 92 246 / 0.6); }
+a.dark\:bg-zinc-100:hover { filter: brightness(1.12); box-shadow: 0 10px 30px -8px rgb(var(--accent-rgb) / 0.65), 0 1px 0 rgb(255 255 255 / 0.2) inset; }
 button.dark\:bg-zinc-100:active:not(:disabled) { transform: scale(0.97); }
 
 /* Every button and link reacts a little. */
@@ -139,15 +185,18 @@ input:not([type="checkbox"]):not([type="radio"]):focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent-1) !important;
-  box-shadow: 0 0 0 3px rgb(139 92 246 / 0.22);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.22);
 }
 input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent-1); }
-select option { background: #12121c; }
-:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+select option { background: #160d0e; }
+:focus-visible { outline: 2px solid var(--accent-3); outline-offset: 2px; }
 
-/* Page titles get the brand gradient. */
+/* Page titles: display type, lit from the zone colour. */
 main h1 {
-  background: linear-gradient(120deg, #fff 20%, #c4b5fd 60%, #67e8f9);
+  font-family: var(--font-chakra), var(--font-sans), sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: linear-gradient(120deg, #fff4ef 25%, rgb(var(--accent-hi-rgb)) 75%, rgb(var(--zone-rgb)));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -170,18 +219,24 @@ main h1 {
 .page-enter > * > *:nth-child(5) { animation-delay: 240ms; }
 .page-enter > * > *:nth-child(n + 6) { animation-delay: 290ms; }
 
-/* Animated backdrop: drifting aurora light and a faint grid (see <Backdrop/>). */
+/* Backdrop: slow red ambient light, a faint survey grid, a scanning light band, film grain. */
 .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--background); }
 .backdrop .grid {
   position: absolute; inset: 0;
-  background-image: linear-gradient(rgb(255 255 255 / 0.028) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.028) 1px, transparent 1px);
-  background-size: 56px 56px;
+  background-image: linear-gradient(rgb(255 90 90 / 0.035) 1px, transparent 1px), linear-gradient(90deg, rgb(255 90 90 / 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
   mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
 }
-.backdrop .orb { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: 0.5; will-change: transform; }
-.backdrop .orb-1 { width: 46vmax; height: 46vmax; left: -12vmax; top: -18vmax; background: radial-gradient(circle, #7c3aed, transparent 65%); animation: drift-1 26s ease-in-out infinite alternate; }
-.backdrop .orb-2 { width: 40vmax; height: 40vmax; right: -14vmax; top: 8vmax; background: radial-gradient(circle, #0891b2, transparent 65%); opacity: 0.35; animation: drift-2 32s ease-in-out infinite alternate; }
-.backdrop .orb-3 { width: 36vmax; height: 36vmax; left: 30vmax; bottom: -22vmax; background: radial-gradient(circle, #4f46e5, transparent 65%); opacity: 0.3; animation: drift-3 38s ease-in-out infinite alternate; }
+.backdrop .orb { position: absolute; border-radius: 9999px; filter: blur(100px); opacity: 0.42; will-change: transform; transition: opacity 1.2s ease; }
+.backdrop .orb-1 { width: 48vmax; height: 48vmax; left: -14vmax; top: -20vmax; background: radial-gradient(circle, rgb(var(--accent-deep-rgb)), transparent 65%); animation: drift-1 28s ease-in-out infinite alternate; }
+.backdrop .orb-2 { width: 40vmax; height: 40vmax; right: -16vmax; top: 10vmax; background: radial-gradient(circle, rgb(var(--accent-rgb)), transparent 65%); opacity: 0.16; animation: drift-2 34s ease-in-out infinite alternate; }
+.backdrop .orb-3 { width: 38vmax; height: 38vmax; left: 28vmax; bottom: -24vmax; background: radial-gradient(circle, #3a0710, transparent 65%); opacity: 0.55; animation: drift-3 40s ease-in-out infinite alternate; }
+.backdrop .scan {
+  position: absolute; left: 0; right: 0; height: 30vh; top: -30vh;
+  background: linear-gradient(180deg, transparent, rgb(var(--accent-rgb) / 0.035), transparent);
+  animation: scan 14s linear infinite;
+}
+.backdrop .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(0 0 0 / 0.65)); }
 .backdrop .noise {
   position: absolute; inset: -50%; opacity: 0.05; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -190,11 +245,12 @@ main h1 {
 @keyframes drift-1 { to { transform: translate(14vmax, 10vmax) scale(1.15); } }
 @keyframes drift-2 { to { transform: translate(-16vmax, 12vmax) scale(0.9); } }
 @keyframes drift-3 { to { transform: translate(-10vmax, -14vmax) scale(1.2); } }
+@keyframes scan { to { transform: translateY(160vh); } }
 @keyframes grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } 100% { transform: translate(1%, 3%); } }
 
 /* Shimmer for loading text and the brand mark. */
 .shimmer {
-  background: linear-gradient(90deg, #727289 0%, #ececf3 50%, #727289 100%);
+  background: linear-gradient(90deg, #7a6561 0%, #f3ebe7 50%, #7a6561 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -204,20 +260,85 @@ main h1 {
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .logo-mark { background: var(--accent-gradient); background-size: 200% 200%; animation: hue 8s ease-in-out infinite alternate; }
 @keyframes hue { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+.logo-spin { animation: logo-spin 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes logo-spin { from { transform: rotate(0) scale(1.2); } to { transform: rotate(360deg) scale(1); } }
 
-/* Navigation: the active item glows. */
+/* Navigation: the active item is lit from the left in its zone colour. */
 .nav-active {
-  background: linear-gradient(90deg, rgb(139 92 246 / 0.22), rgb(99 102 241 / 0.08));
-  box-shadow: inset 0 0 0 1px rgb(167 139 250 / 0.25), 0 0 24px -6px rgb(139 92 246 / 0.5);
+  background: linear-gradient(90deg, rgb(var(--zone-rgb) / 0.2), rgb(var(--zone-rgb) / 0.03));
+  box-shadow: inset 0 0 0 1px rgb(var(--zone-rgb) / 0.22), 0 0 26px -8px rgb(var(--zone-rgb) / 0.55);
 }
 .nav-active::before {
-  content: ""; position: absolute; left: -12px; top: 22%; bottom: 22%; width: 3px; border-radius: 9999px;
-  background: var(--accent-gradient); box-shadow: 0 0 12px var(--accent-1);
+  content: ""; position: absolute; left: -12px; top: 22%; bottom: 22%; width: 3px; border-radius: 1px;
+  background: rgb(var(--zone-rgb)); box-shadow: 0 0 12px rgb(var(--zone-rgb));
 }
+
+/* Zone banner above each page. */
+.zone-banner .zone-glyph { color: rgb(var(--zone-rgb)); filter: drop-shadow(0 0 10px rgb(var(--zone-rgb) / 0.6)); }
+.zone-banner .zone-rule { background: linear-gradient(90deg, rgb(var(--zone-rgb) / 0.6), transparent); }
+
+/* Zone tiles on the Command Center. */
+.zone-tile { --tile-rgb: var(--accent-rgb); position: relative; isolation: isolate; overflow: hidden; border-radius: 8px; border: 1px solid rgb(var(--tile-rgb) / 0.16); background: linear-gradient(160deg, rgb(var(--tile-rgb) / 0.10), rgb(12 5 7 / 0.85) 55%); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease; }
+.zone-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 120%), rgb(var(--tile-rgb) / 0.22), transparent 60%); opacity: 0; transition: opacity 0.3s ease; }
+.zone-tile:hover, .zone-tile:focus-visible { transform: translateY(-3px); border-color: rgb(var(--tile-rgb) / 0.5); box-shadow: 0 20px 40px -24px rgb(var(--tile-rgb) / 0.7); }
+.zone-tile:hover::before, .zone-tile:focus-visible::before { opacity: 1; }
+.zone-tile .zone-icon { color: rgb(var(--tile-rgb)); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.zone-tile:hover .zone-icon { transform: scale(1.15) rotate(-6deg); }
+.zone-tile .zone-code { color: rgb(var(--tile-rgb) / 0.85); }
+
+/* XP bars fill on arrival. */
+.xp-fill { transform-origin: left; animation: xp-fill 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes xp-fill { from { transform: scaleX(0); } }
+
+/* A ring that pulses outwards: live indicators. */
+.pulse-ring { position: relative; }
+.pulse-ring::after { content: ""; position: absolute; inset: -4px; border-radius: 9999px; border: 1px solid currentColor; animation: pulse-ring 2s ease-out infinite; }
+@keyframes pulse-ring { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.6); opacity: 0; } }
+
+/* ---------------------------------------------------------------------------------------------
+   Game Mode (pull the cord). The same app, re-lit: brighter red ambience, scanlines, HUD frames
+   always on, display type for headings.
+   --------------------------------------------------------------------------------------------- */
+.game-layer { position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0; transition: opacity 0.8s ease; }
+.game-layer .scanlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+.game-layer .frame { position: absolute; inset: 0; box-shadow: inset 0 0 140px rgb(var(--accent-rgb) / 0.28), inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25); animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: inset 0 0 180px rgb(var(--accent-rgb) / 0.38), inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35); } }
+:root[data-mode="game"] .game-layer { opacity: 1; }
+:root[data-mode="game"] .backdrop .orb-1 { opacity: 0.75; }
+:root[data-mode="game"] .backdrop .orb-2 { opacity: 0.32; }
+:root[data-mode="game"] .backdrop .grid { background-image: linear-gradient(rgb(255 70 70 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(255 70 70 / 0.07) 1px, transparent 1px); }
+:root[data-mode="game"] main .rounded-xl.border::after,
+:root[data-mode="game"] main .rounded-2xl.border::after { opacity: 0.8; }
+:root[data-mode="game"] main .rounded-xl.border,
+:root[data-mode="game"] main .rounded-2xl.border { border-color: rgb(var(--zone-rgb) / 0.2); }
+:root[data-mode="game"] main h1 { text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* The switch itself: a red flash, a scan wipe and a brief signal tear. */
+.mode-flash { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.mode-flash .wash { position: absolute; inset: 0; background: radial-gradient(circle at var(--fx, 90%) var(--fy, 0%), rgb(var(--accent-hi-rgb) / 0.55), rgb(var(--accent-rgb) / 0.25) 35%, transparent 70%); animation: wash 0.9s ease-out both; }
+.mode-flash .wipe { position: absolute; left: 0; right: 0; height: 3px; top: 0; background: rgb(var(--accent-hi-rgb)); box-shadow: 0 0 24px 6px rgb(var(--accent-rgb) / 0.8); animation: wipe 0.75s cubic-bezier(0.6, 0, 0.3, 1) both; }
+.mode-flash.off .wash { background: radial-gradient(circle at var(--fx, 90%) var(--fy, 0%), rgb(255 255 255 / 0.12), transparent 60%); }
+@keyframes wash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes wipe { from { transform: translateY(0); opacity: 1; } to { transform: translateY(100vh); opacity: 0.2; } }
+.tear { animation: tear 0.55s steps(2, end) both; }
+@keyframes tear {
+  0% { transform: translateX(0); filter: none; clip-path: inset(0); }
+  20% { transform: translateX(-6px) skewX(-2deg); filter: drop-shadow(4px 0 rgb(255 0 40 / 0.7)) drop-shadow(-4px 0 rgb(0 255 255 / 0.25)); clip-path: inset(12% 0 60% 0); }
+  40% { transform: translateX(5px); clip-path: inset(48% 0 20% 0); }
+  60% { transform: translateX(-3px) skewX(1deg); clip-path: inset(0 0 0 0); filter: drop-shadow(2px 0 rgb(255 0 40 / 0.5)); }
+  100% { transform: none; filter: none; clip-path: inset(0); }
+}
+
+/* Celebrations and discoveries. */
+.toast-in { animation: toast-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+.check-pop { animation: check-pop 0.45s cubic-bezier(0.22, 1.6, 0.36, 1); }
+@keyframes check-pop { 40% { transform: scale(1.35); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .backdrop .orb, .backdrop .noise { animation: none; }
+  .backdrop .orb, .backdrop .noise, .backdrop .scan { animation: none; }
+  .backdrop .scan { display: none; }
 }
 
 /* Rendered Markdown (notes). Kept small instead of pulling in a typography plugin. */

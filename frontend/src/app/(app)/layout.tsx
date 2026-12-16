@@ -7,6 +7,10 @@ import { Logo, MobileNav, Sidebar } from "@/components/app-nav";
 import { NotificationBell } from "@/components/notification-bell";
 import { OfflineBanner } from "@/components/offline-banner";
 import { OutboxSync } from "@/components/outbox-sync";
+import { CommandPalette } from "@/components/experience/command-palette";
+import { ExperienceLayer } from "@/components/experience/layer";
+import { Rope } from "@/components/experience/rope";
+import { ZoneBanner, useZone } from "@/components/experience/zone-banner";
 import { useAuth } from "@/lib/auth";
 
 // Everything under (app) requires a signed-in user. The API enforces this too; the guard
@@ -14,6 +18,7 @@ import { useAuth } from "@/lib/auth";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, offline, logout } = useAuth();
   const router = useRouter();
+  const zone = useZone();
 
   useEffect(() => {
     // Offline with nothing saved isn't "signed out": don't bounce to the login page.
@@ -50,7 +55,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <Sidebar email={user.email} onLogout={onLogout} bell={<NotificationBell align="left" />} />
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07070d]/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-30 border-b border-[rgb(255_70_80/0.08)] bg-[#0a0405]/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
         <div className="flex h-14 items-center justify-between gap-4 px-4">
           <Link href="/dashboard" aria-label="LifeOS home">
             <Logo />
@@ -61,9 +66,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="lg:pl-60">
         <OfflineBanner />
         <OutboxSync />
-        <main className="mx-auto max-w-6xl px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pt-10 lg:pb-12">{children}</main>
+        <main
+          className="mx-auto max-w-6xl px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pt-8 lg:pb-12"
+          style={zone ? ({ "--zone-rgb": zone.rgb } as React.CSSProperties) : undefined}
+        >
+          <ZoneBanner />
+          {children}
+        </main>
       </div>
       <MobileNav onLogout={onLogout} />
+      <Rope />
+      <ExperienceLayer />
+      <CommandPalette />
     </div>
   );
 }

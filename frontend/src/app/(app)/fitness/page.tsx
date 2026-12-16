@@ -11,7 +11,7 @@ import { timeAgo } from "@/lib/format";
 const ranges = [7, 30, 90] as const;
 
 // Ring colours: bright, distinct on the dark surface; values are always printed next to them.
-const ringColor = { move: "#ff4d8d", exercise: "#4ade80", stand: "#22d3ee" };
+const ringColor = { move: "#ff3b5c", exercise: "#4ade80", stand: "#fbbf24" };
 
 const tiles: MetricKey[] = ["distance_km", "flights", "sleep_hours", "resting_hr", "weight_kg"];
 
@@ -96,7 +96,7 @@ export default function FitnessPage() {
             <div className="h-2.5 overflow-hidden rounded-full bg-zinc-800">
               <div
                 className="h-full rounded-full transition-[width] duration-[1400ms] ease-out"
-                style={{ width: `${stepRatio * 100}%`, background: "linear-gradient(90deg, #22c55e, #4ade80, #22d3ee)", boxShadow: "0 0 12px #4ade80" }}
+                style={{ width: `${stepRatio * 100}%`, background: "linear-gradient(90deg, rgb(var(--accent-deep-rgb)), rgb(var(--accent-rgb)), rgb(var(--accent-hi-rgb)))", boxShadow: "0 0 12px rgb(var(--accent-rgb))" }}
               />
             </div>
             <p className="mt-3 text-sm">

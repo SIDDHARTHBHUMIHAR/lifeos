@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "@/lib/api";
+import { useExperience } from "@/lib/experience";
 import { type Goal, goalApi, metricLabels } from "@/lib/goals";
 import { type Color, colorVar, colors } from "@/lib/tasks";
 
@@ -51,6 +52,7 @@ export default function GoalsPage() {
 }
 
 function GoalCard({ goal: g, onChange, onRemoved }: { goal: Goal; onChange: (g: Goal) => void; onRemoved: () => void }) {
+  const { celebrateAt, sfx } = useExperience();
   const [milestone, setMilestone] = useState("");
   const p = g.progress;
   const pct = Math.round(p.ratio * 100);
@@ -122,7 +124,13 @@ function GoalCard({ goal: g, onChange, onRemoved }: { goal: Goal; onChange: (g: 
               <input
                 type="checkbox"
                 checked={!!m.completed_at}
-                onChange={async () => onChange(await goalApi.updateMilestone(m.id, { completed: !m.completed_at }))}
+                onChange={async (e) => {
+                  if (!m.completed_at) {
+                    celebrateAt(e.currentTarget, "big");
+                    sfx("unlock");
+                  }
+                  onChange(await goalApi.updateMilestone(m.id, { completed: !m.completed_at }));
+                }}
                 className="accent-zinc-900 dark:accent-zinc-100"
               />
               <span className={m.completed_at ? "text-zinc-500 line-through" : ""}>{m.title}</span>

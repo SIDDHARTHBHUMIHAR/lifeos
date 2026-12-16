@@ -62,7 +62,7 @@ export function MiniBars({
       </div>
       <div className="mt-1 flex gap-[2px] text-[10px] text-zinc-500" aria-hidden>
         {labels.map((l, i) => (
-          <span key={l} className="flex-1 truncate text-center">
+          <span key={i} className="flex-1 truncate text-center">
             {labels.length > 7 && i % 2 === 1 ? "" : l}
           </span>
         ))}
@@ -72,7 +72,7 @@ export function MiniBars({
         <table className="mt-1 w-full text-left tabular-nums">
           <tbody>
             {labels.map((l, i) => (
-              <tr key={l} className="border-t border-zinc-100 dark:border-zinc-900">
+              <tr key={i} className="border-t border-zinc-100 dark:border-zinc-900">
                 <td className="py-0.5 text-zinc-500">{l}</td>
                 <td className="py-0.5 text-right">{values[i] === null ? "–" : format(values[i]!)}</td>
               </tr>

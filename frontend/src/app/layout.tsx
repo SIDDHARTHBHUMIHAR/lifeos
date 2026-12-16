@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Chakra_Petch, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { ExperienceProvider, prePaintScript } from "@/lib/experience";
 import { Backdrop } from "@/components/backdrop";
 import { Spotlight } from "@/components/spotlight";
 import { ErrorReporter } from "@/components/error-reporter";
@@ -14,6 +15,13 @@ const geistSans = Geist({
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+// Display type for titles and the HUD: squared, technical, still very readable.
+const chakra = Chakra_Petch({
+  variable: "--font-chakra",
+  weight: ["500", "600", "700"],
   subsets: ["latin"],
 });
 
@@ -31,7 +39,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Content can extend under notches / home indicators; the layout pads with safe-area insets.
   viewportFit: "cover",
-  themeColor: "#050508",
+  themeColor: "#060203",
   colorScheme: "dark",
 };
 
@@ -41,12 +49,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        {/* Applies a saved theme and Game Mode before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: prePaintScript }} />
+      </head>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${chakra.variable} antialiased`}>
         <Backdrop />
-        <AuthProvider>{children}</AuthProvider>
+        <ExperienceProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ExperienceProvider>
         <Spotlight />
         <ServiceWorker />
         <ErrorReporter />

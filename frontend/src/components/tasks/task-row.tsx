@@ -1,5 +1,6 @@
 "use client";
 
+import { useExperience } from "@/lib/experience";
 import { type Category, type Project, type Task, colorVar, describeRecurrence, formatDue, priorities } from "@/lib/tasks";
 
 const priorityTone = ["", "text-zinc-500", "text-amber-600 dark:text-amber-400", "text-orange-600 dark:text-orange-400", "text-red-600 dark:text-red-400"];
@@ -17,14 +18,21 @@ type Props = {
 export function TaskRow({ task, project, category, today, onToggle, onOpen, compact }: Props) {
   const done = task.status === "done";
   const overdue = !done && task.due_date !== null && task.due_date < today;
+  const { celebrateAt, sfx } = useExperience();
   return (
     <div className="flex items-start gap-3">
       <input
         type="checkbox"
         checked={done}
-        onChange={() => onToggle(task)}
+        onChange={(e) => {
+          if (!done) {
+            celebrateAt(e.currentTarget, task.priority >= 3 ? "big" : "burst");
+            sfx("complete");
+          }
+          onToggle(task);
+        }}
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
-        className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100"
+        className={`mt-1 h-4 w-4 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100 ${done ? "check-pop" : ""}`}
       />
       <button onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left">
         <div className={`text-sm ${done ? "text-zinc-500 line-through" : ""}`}>

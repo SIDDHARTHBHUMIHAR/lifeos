@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useExperience } from "@/lib/experience";
 import { type Habit, habitApi } from "@/lib/habits";
 import { type Color, colorVar, colors, onColor, todayIn, weekdayNames } from "@/lib/tasks";
 
@@ -73,6 +74,7 @@ export default function HabitsPage() {
 }
 
 function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; today: string; onToggle: (h: Habit, day: string) => void; onChanged: () => void }) {
+  const { celebrateAt, sfx } = useExperience();
   const days = lastDays(today, 7);
   const scheduleText =
     h.schedule === "daily"
@@ -107,12 +109,18 @@ function HabitRow({ habit: h, today, onToggle, onChanged }: { habit: Habit; toda
           return (
             <button
               key={d.iso}
-              onClick={() => onToggle(h, d.iso)}
+              onClick={(e) => {
+                if (!done) {
+                  celebrateAt(e.currentTarget, "flame");
+                  sfx("complete");
+                }
+                onToggle(h, d.iso);
+              }}
               aria-pressed={done}
               aria-label={`${d.label}${done ? ", done" : ""}`}
               title={d.label}
               className={`flex h-9 w-9 flex-col items-center justify-center rounded-lg border text-[10px] leading-tight ${
-                done ? "border-transparent" : "border-zinc-200 dark:border-zinc-800"
+                done ? "check-pop border-transparent" : "border-zinc-200 dark:border-zinc-800"
               } ${!scheduled && !done ? "opacity-40" : ""} ${d.iso === today ? "ring-2 ring-zinc-900 ring-offset-1 dark:ring-zinc-100 dark:ring-offset-zinc-950" : ""}`}
               style={done ? { background: colorVar(h.color), color: onColor(h.color) } : undefined}
             >

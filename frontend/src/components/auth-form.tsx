@@ -68,7 +68,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <ParticleField className="pointer-events-none fixed inset-0 h-full w-full opacity-80" />
       <AuthHero />
       <div className="relative flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm animate-rise rounded-3xl border border-white/10 bg-[#0b0b14]/70 p-8 shadow-[0_30px_80px_-30px_rgba(139,92,246,0.45)] backdrop-blur-2xl">
+        <div className="w-full max-w-sm animate-rise rounded-xl border border-[rgb(255_70_80/0.14)] bg-[#0f0607]/80 p-8 shadow-[0_30px_80px_-30px_rgba(220,31,58,0.5)] backdrop-blur-2xl">
           <div className="mb-8 lg:hidden">
             <Logo size="lg" />
           </div>
@@ -122,7 +122,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
           <p className="mt-6 text-sm text-zinc-500">
             {t.alt}{" "}
-            <Link href={t.altHref} className="font-medium text-violet-300 underline-offset-4 hover:underline">
+            <Link href={t.altHref} className="font-medium text-[rgb(var(--accent-hi-rgb))] underline-offset-4 hover:underline">
               {t.altLink}
             </Link>
           </p>

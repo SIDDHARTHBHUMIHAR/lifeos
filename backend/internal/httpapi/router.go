@@ -29,6 +29,7 @@ import (
 	"github.com/siddharth/lifeos/backend/internal/modules/knowledge"
 	"github.com/siddharth/lifeos/backend/internal/modules/leetcode"
 	"github.com/siddharth/lifeos/backend/internal/modules/notifications"
+	"github.com/siddharth/lifeos/backend/internal/modules/progress"
 	"github.com/siddharth/lifeos/backend/internal/modules/semantic"
 	"github.com/siddharth/lifeos/backend/internal/modules/system"
 	"github.com/siddharth/lifeos/backend/internal/modules/tasks"
@@ -157,6 +158,7 @@ func NewRouter(d Deps) *gin.Engine {
 	tokens.NewHandler(tokensSvc).RegisterRoutes(v1, requireAuth)
 	fitness.NewHandler(fitness.NewService(d.DB), limiter).RegisterRoutes(v1, requireAuth, tokensSvc.Require(tokens.ScopeHealthWrite))
 	games.NewHandler(games.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
+	progress.NewHandler(progress.NewService(d.DB)).RegisterRoutes(v1, requireAuth)
 
 	leetcodeSvc := leetcode.NewService(leetcode.NewClient(d.Config.LeetCode.GraphQLURL), leetcode.NewStore(d.DB), integrationsSvc)
 	leetcode.NewHandler(leetcodeSvc).RegisterRoutes(v1, requireAuth)

@@ -13,7 +13,7 @@ export function ParticleField({ className = "" }: { className?: string }) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const colors = ["167,139,250", "99,102,241", "34,211,238"];
+    const colors = ["255,77,77", "220,31,58", "255,170,140"];
     let w = 0,
       h = 0,
       frame = 0;

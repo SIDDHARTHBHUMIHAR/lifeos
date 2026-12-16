@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type EndReason, type Hud, Ridgeline, type Toast } from "@/components/games/ridgeline/engine";
+import { useExperience } from "@/lib/experience";
 import { type GameStats, gamesApi } from "@/lib/games";
 
 const GAME = "ridgeline";
@@ -13,7 +14,7 @@ type ShownToast = Toast & { id: number };
 const toneClass: Record<Toast["tone"], string> = {
   coin: "text-cyan-300",
   fuel: "text-orange-300",
-  trick: "text-violet-200",
+  trick: "text-rose-200",
 };
 
 export default function PlayPage() {
@@ -28,6 +29,7 @@ export default function PlayPage() {
   const [toasts, setToasts] = useState<ShownToast[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   // The app shell renders pages only after sign-in loads, so this never runs on the server.
+  const { discover, sfx } = useExperience();
   const [canFullscreen] = useState(() => typeof document !== "undefined" && !!document.fullscreenEnabled);
 
   const setPhase = useCallback((p: Phase) => {
@@ -46,6 +48,8 @@ export default function PlayPage() {
       },
       end: (reason, distance, coins) => {
         setResult({ reason, distance, coins, newBest: false, saved: null });
+        if (distance >= 500) discover("roadtrip");
+        sfx(reason === "crash" ? "off" : "tick");
         // A beat to watch the crash before the card appears.
         setTimeout(() => setPhase("over"), reason === "crash" ? 900 : 300);
         gamesApi
@@ -69,7 +73,7 @@ export default function PlayPage() {
     return () => {
       game.current = null;
     };
-  }, [setPhase]);
+  }, [setPhase, discover, sfx]);
 
   // Render loop and canvas sizing.
   useEffect(() => {
@@ -231,7 +235,7 @@ export default function PlayPage() {
 
       <div
         ref={wrap}
-        className={`relative touch-none overflow-hidden rounded-2xl border border-white/[0.08] bg-[#05040b] select-none ${
+        className={`relative touch-none overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070203] select-none ${
           fullscreen ? "h-full w-full rounded-none border-0" : "h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] min-h-[340px] sm:h-[calc(100dvh-17rem)] lg:h-[calc(100dvh-12rem)]"
         }`}
         onContextMenu={(e) => e.preventDefault()}
@@ -292,8 +296,8 @@ export default function PlayPage() {
 
         {phase === "ready" && (
           <Overlay>
-            <p className="text-xs font-semibold tracking-[0.25em] text-violet-300">LIFEOS ARCADE</p>
-            <h2 className="mt-2 bg-gradient-to-r from-violet-300 via-indigo-200 to-cyan-300 bg-clip-text text-4xl font-black tracking-tight text-transparent sm:text-5xl">
+            <p className="hud-label text-[rgb(var(--accent-hi-rgb))]">LifeOS Arcade</p>
+            <h2 className="mt-2 font-display bg-gradient-to-r from-[#fff4ef] via-[rgb(var(--accent-hi-rgb))] to-[rgb(var(--accent-rgb))] bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-5xl">
               Ridgeline
             </h2>
             <ul className="mx-auto mt-4 max-w-xs space-y-1 text-left text-sm text-zinc-300">
@@ -351,7 +355,7 @@ export default function PlayPage() {
 function Overlay({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 grid place-items-center bg-black/45 p-4 backdrop-blur-[2px]">
-      <div className="animate-rise rounded-2xl border border-white/10 bg-[#0b0b14]/85 px-6 py-6 text-center shadow-2xl sm:px-10">{children}</div>
+      <div className="animate-rise rounded-2xl border border-white/10 bg-[#0f0607]/90 px-6 py-6 text-center shadow-2xl sm:px-10">{children}</div>
     </div>
   );
 }
@@ -362,7 +366,7 @@ function Pedal({ label, hint, tone, onPress }: { label: string; hint: string; to
     setDown(d);
     onPress(d);
   };
-  const color = tone === "rose" ? "from-rose-500/80 to-pink-600/80" : "from-emerald-400/80 to-cyan-500/80";
+  const color = tone === "rose" ? "from-zinc-600/80 to-zinc-800/80" : "from-[rgb(var(--accent-hi-rgb)/0.85)] to-[rgb(var(--accent-deep-rgb)/0.9)]";
   return (
     <button
       type="button"

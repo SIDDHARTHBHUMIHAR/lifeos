@@ -329,7 +329,7 @@ export class Ridgeline {
     const hy = b.p.y + head.y;
     if (this.time > 0.5 && this.terrain.contact(hx, hy).dist < HEAD_R) {
       this.finish("crash");
-      this.burst(hx, hy, 40, "#f472b6", 9, 0.8);
+      this.burst(hx, hy, 40, "#ff4d4d", 9, 0.8);
       this.burst(hx, hy, 20, "#fbbf24", 7, 0.6);
       this.shake = 1;
       return;
@@ -393,7 +393,7 @@ export class Ridgeline {
           life: 0,
           max: 0.6 + this.rand() * 0.4,
           size: 0.08 + this.rand() * 0.12,
-          color: "#a78bfa",
+          color: "#ff6b5a",
           gravity: 2,
         });
       }
@@ -491,9 +491,9 @@ export class Ridgeline {
 
     // Sky.
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#05040b");
-    sky.addColorStop(0.55, "#100a22");
-    sky.addColorStop(1, "#0a1424");
+    sky.addColorStop(0, "#050102");
+    sky.addColorStop(0.55, "#16060a");
+    sky.addColorStop(1, "#1f0a0c");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
     for (const st of this.stars) {
@@ -504,12 +504,12 @@ export class Ridgeline {
     }
     ctx.globalAlpha = 1;
     const moon = ctx.createRadialGradient(W * 0.78, H * 0.2, 0, W * 0.78, H * 0.2, Math.min(W, H) * 0.35);
-    moon.addColorStop(0, "rgba(167,139,250,0.35)");
-    moon.addColorStop(0.15, "rgba(139,92,246,0.12)");
-    moon.addColorStop(1, "rgba(139,92,246,0)");
+    moon.addColorStop(0, "rgba(255,90,80,0.35)");
+    moon.addColorStop(0.15, "rgba(220,31,58,0.14)");
+    moon.addColorStop(1, "rgba(220,31,58,0)");
     ctx.fillStyle = moon;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(237,233,254,0.85)";
+    ctx.fillStyle = "rgba(255,214,200,0.9)";
     ctx.beginPath();
     ctx.arc(W * 0.78, H * 0.2, Math.min(W, H) * 0.045, 0, Math.PI * 2);
     ctx.fill();
@@ -528,8 +528,8 @@ export class Ridgeline {
       ctx.fillStyle = color;
       ctx.fill();
     };
-    ridge(this.ridgeA, 0.2, 0.62, H * 0.12, "rgba(76,29,149,0.22)");
-    ridge(this.ridgeB, 0.45, 0.72, H * 0.1, "rgba(30,27,75,0.55)");
+    ridge(this.ridgeA, 0.2, 0.62, H * 0.12, "rgba(122,12,28,0.28)");
+    ridge(this.ridgeB, 0.45, 0.72, H * 0.1, "rgba(40,8,12,0.7)");
 
     // Ground: a filled shape below the surface line, then the glowing edge on top.
     const x0 = this.cam.x + (0 - ox) / S;
@@ -547,19 +547,19 @@ export class Ridgeline {
     ctx.lineTo(-6, H + 10);
     ctx.closePath();
     const ground = ctx.createLinearGradient(0, H * 0.35, 0, H);
-    ground.addColorStop(0, "#1e1338");
-    ground.addColorStop(1, "#06050b");
+    ground.addColorStop(0, "#2a0b10");
+    ground.addColorStop(1, "#070203");
     ctx.fillStyle = ground;
     ctx.fill();
     edge();
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(139,92,246,0.18)";
+    ctx.strokeStyle = "rgba(220,31,58,0.2)";
     ctx.lineWidth = 12;
     ctx.stroke();
     const rim = ctx.createLinearGradient(0, 0, W, 0);
-    rim.addColorStop(0, "#a78bfa");
-    rim.addColorStop(0.5, "#818cf8");
-    rim.addColorStop(1, "#22d3ee");
+    rim.addColorStop(0, "#ff4d4d");
+    rim.addColorStop(0.5, "#dc1f3a");
+    rim.addColorStop(1, "#ff8a5c");
     ctx.strokeStyle = rim;
     ctx.lineWidth = 3;
     ctx.stroke();
@@ -695,7 +695,7 @@ export class Ridgeline {
     ctx.fill();
 
     // Roll cage.
-    ctx.strokeStyle = "#c4b5fd";
+    ctx.strokeStyle = "#ffb4a8";
     ctx.lineWidth = 0.08;
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -720,7 +720,7 @@ export class Ridgeline {
     ctx.arc(HEAD.x, HEAD.y, HEAD_R, -0.55, 0.65);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = "#8b5cf6";
+    ctx.strokeStyle = "#dc1f3a";
     ctx.lineWidth = 0.05;
     ctx.beginPath();
     ctx.arc(HEAD.x, HEAD.y, HEAD_R * 0.98, 1.2, 2.6);
@@ -728,9 +728,9 @@ export class Ridgeline {
 
     // Chassis.
     const paint = ctx.createLinearGradient(-1.3, 0, 1.3, 0);
-    paint.addColorStop(0, "#7c3aed");
-    paint.addColorStop(0.55, "#6366f1");
-    paint.addColorStop(1, "#06b6d4");
+    paint.addColorStop(0, "#7a0c1c");
+    paint.addColorStop(0.55, "#c8102e");
+    paint.addColorStop(1, "#ff4b3e");
     ctx.fillStyle = paint;
     ctx.beginPath();
     ctx.moveTo(-1.28, -0.2);
@@ -750,7 +750,7 @@ export class Ridgeline {
     ctx.moveTo(-1.1, 0.06);
     ctx.lineTo(1.05, 0.03);
     ctx.stroke();
-    ctx.fillStyle = "#f43f5e";
+    ctx.fillStyle = "#ff2d2d";
     ctx.fillRect(-1.34, 0.08, 0.08, 0.14);
     ctx.fillStyle = "#e0f2fe";
     ctx.beginPath();
@@ -773,7 +773,7 @@ export class Ridgeline {
       ctx.beginPath();
       ctx.arc(0, 0, WHEEL_R - 0.05, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = "#a78bfa";
+      ctx.strokeStyle = "#ff6b5a";
       ctx.lineWidth = 0.05;
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2;
@@ -782,7 +782,7 @@ export class Ridgeline {
         ctx.lineTo(Math.cos(a) * 0.24, Math.sin(a) * 0.24);
         ctx.stroke();
       }
-      ctx.fillStyle = "#c4b5fd";
+      ctx.fillStyle = "#ffb4a8";
       ctx.beginPath();
       ctx.arc(0, 0, 0.08, 0, Math.PI * 2);
       ctx.fill();

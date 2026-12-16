@@ -159,12 +159,12 @@ function DropInbox() {
       <section className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <label
           className={`relative flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-            dragging ? "border-violet-400 bg-violet-500/10" : "border-zinc-700 hover:border-zinc-500"
+            dragging ? "border-[rgb(var(--accent-hi-rgb))] bg-[rgb(var(--accent-rgb)/0.1)]" : "border-zinc-700 hover:border-zinc-500"
           }`}
         >
           <svg
             viewBox="0 0 24 24"
-            className={`h-10 w-10 text-violet-300 transition-transform duration-300 ${dragging ? "-translate-y-1 scale-110" : ""}`}
+            className={`h-10 w-10 text-[rgb(var(--accent-hi-rgb))] transition-transform duration-300 ${dragging ? "-translate-y-1 scale-110" : ""}`}
             fill="none"
             stroke="currentColor"
             strokeWidth={1.6}
@@ -180,7 +180,7 @@ function DropInbox() {
           </span>
           {progress !== null && (
             <span className="absolute inset-x-0 bottom-0 h-1 bg-zinc-800">
-              <span className="block h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-[width]" style={{ width: `${progress * 100}%` }} />
+              <span className="block h-full bg-gradient-to-r from-[rgb(var(--accent-deep-rgb))] to-[rgb(var(--accent-hi-rgb))] transition-[width]" style={{ width: `${progress * 100}%` }} />
             </span>
           )}
           <input ref={input} type="file" multiple className="sr-only" onChange={(e) => sendFiles(Array.from(e.target.files ?? []))} disabled={progress !== null} />
@@ -207,7 +207,7 @@ function DropInbox() {
       {data && (
         <div className="text-xs text-zinc-500">
           <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
-            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400" style={{ width: `${used}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-[rgb(var(--accent-deep-rgb))] to-[rgb(var(--accent-hi-rgb))]" style={{ width: `${used}%` }} />
           </div>
           <span className="mt-1 block tabular-nums">
             {formatBytes(data.used_bytes)} of {formatBytes(data.quota_bytes)} used
@@ -233,7 +233,7 @@ function DropRow({ drop: d, now, fresh, onChanged }: { drop: Drop; now: number; 
   const daysLeft = d.expires_at ? Math.max(0, Math.ceil((new Date(d.expires_at).getTime() - now) / 86_400_000)) : null;
   const btn = "rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/5 hover:text-zinc-100";
   return (
-    <article className={`flex items-center gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800 ${fresh ? "animate-rise ring-1 ring-violet-400/50" : ""}`}>
+    <article className={`flex items-center gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800 ${fresh ? "animate-rise ring-1 ring-[rgb(var(--accent-hi-rgb)/0.5)]" : ""}`}>
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={dropURL(d.id, true)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
@@ -248,7 +248,7 @@ function DropRow({ drop: d, now, fresh, onChanged }: { drop: Drop; now: number; 
             {d.filename}
           </a>
         ) : isLink(d.text ?? "") ? (
-          <a href={d.text!.trim()} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-violet-300 hover:underline">
+          <a href={d.text!.trim()} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-[rgb(var(--accent-hi-rgb))] hover:underline">
             {d.text}
           </a>
         ) : (
